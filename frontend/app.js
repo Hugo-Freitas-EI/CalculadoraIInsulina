@@ -976,17 +976,16 @@ async function eliminarProduto(id) {
 let ncProdutoSelecionado = null;
 
 function setNCMode(mode) {
-  document.getElementById('nc-mode-manual').classList.toggle('active', mode === 'manual');
-  document.getElementById('nc-mode-produto').classList.toggle('active', mode === 'produto');
-  document.getElementById('nc-panel-manual').style.display  = mode === 'manual'  ? 'block' : 'none';
-  document.getElementById('nc-panel-produto').style.display = mode === 'produto' ? 'block' : 'none';
-  if (mode === 'produto') {
-    ncProdutoSelecionado = null;
-    document.getElementById('nc-produto-selecionado').style.display = 'none';
-    document.getElementById('nc-produto-search').value = '';
-    renderProdutosNC(produtosCache);
-    setTimeout(() => document.getElementById('nc-produto-search').focus(), 100);
-  }
+  _ncMode = mode;
+  const manualBtn  = document.getElementById('nc-mode-manual');
+  const produtoBtn = document.getElementById('nc-mode-produto');
+  const manualForm  = document.getElementById('nc-form-manual');
+  const produtoForm = document.getElementById('nc-form-produto');
+
+  if (manualBtn)  manualBtn.classList.toggle('active', mode === 'manual');
+  if (produtoBtn) produtoBtn.classList.toggle('active', mode === 'produto');
+  if (manualForm)  manualForm.style.display  = mode === 'manual'  ? '' : 'none';
+  if (produtoForm) produtoForm.style.display = mode === 'produto' ? '' : 'none';
 }
 
 function pesquisarProdutosNC() {
