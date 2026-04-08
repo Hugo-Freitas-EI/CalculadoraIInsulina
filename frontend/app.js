@@ -216,18 +216,20 @@ function adicionarAlimentoCatalogado(contexto) {
 // ── MODAL NC ──────────────────────────────
 function abrirModalNC(contexto) {
   state.ncContexto = contexto;
+  // Reset modo
+  if (typeof setNCMode === 'function') setNCMode('manual');
+  // Limpar campos
   document.getElementById('nc-nome').value  = '';
   document.getElementById('nc-hc100').value = '';
   document.getElementById('nc-qty').value   = '';
-  // Na BD não precisa de quantidade
-  const qtyGroup = document.getElementById('nc-qty').closest('.form-group') || document.getElementById('nc-qty').parentElement;
-  if (contexto === 'bd') {
-    document.getElementById('nc-qty').style.display = 'none';
-    if (qtyGroup) qtyGroup.style.display = 'none';
-  } else {
-    document.getElementById('nc-qty').style.display = '';
-    if (qtyGroup) qtyGroup.style.display = '';
-  }
+  if (document.getElementById('nc-prod-search')) document.getElementById('nc-prod-search').value = '';
+  if (document.getElementById('nc-prod-val'))    document.getElementById('nc-prod-val').value    = '';
+  if (document.getElementById('nc-prod-qty-group')) document.getElementById('nc-prod-qty-group').style.display = 'none';
+  // Na BD não precisa de quantidade nem de modo produto
+  const qtyGroup = document.getElementById('nc-qty-group');
+  if (qtyGroup) qtyGroup.style.display = contexto === 'bd' ? 'none' : '';
+  const modeBtn = document.getElementById('nc-mode-produto');
+  if (modeBtn) modeBtn.style.display = contexto === 'bd' ? 'none' : '';
   document.getElementById('modal-nc').classList.add('open');
   setTimeout(() => document.getElementById('nc-nome').focus(), 100);
 }
@@ -237,18 +239,35 @@ function fecharModalNC() {
 }
 
 async function submitNC() {
-  const nome    = document.getElementById('nc-nome').value.trim();
-  const hc100   = parseFloat(document.getElementById('nc-hc100').value);
-  const qty     = parseFloat(document.getElementById('nc-qty').value);
-  const guardar = document.getElementById('nc-guardar').checked;
+  // Modo produto guardado
+  if (typeof _ncMode !== 'undefined' && _ncMode === 'produto') {
+    const prodRaw  = document.getElementById('nc-prod-val').value;
+    const qty      = parseFloat(document.getElementById('nc-prod-qty').value);
+    const contexto = state.ncContexto;
+    if (!prodRaw) { showToast('Seleciona um produto.', true); return; }
+    if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insere uma quantidade válida.', true); return; }
+    const produto = JSON.parse(prodRaw);
+    if (contexto !== 'bd') {
+      state[contexto].push({ nome: produto.nome, qty, hc100: produto.hcPor100, hc: (produto.hcPor100 * qty) / 100, nc: true });
+      renderTabela(contexto);
+      showToast('✓ ' + produto.nome + ' adicionado.');
+    }
+    fecharModalNC();
+    return;
+  }
+
+  // Modo manual
+  const nome     = document.getElementById('nc-nome').value.trim();
+  const hc100    = parseFloat(document.getElementById('nc-hc100').value);
+  const qty      = parseFloat(document.getElementById('nc-qty').value);
+  const guardar  = document.getElementById('nc-guardar').checked;
   const contexto = state.ncContexto;
 
-  if (!nome)                    { showToast('Insira o nome do alimento.', true); return; }
-  if (isNaN(hc100) || hc100 < 0) { showToast('Insira um valor de HC válido.', true); return; }
+  if (!nome)                      { showToast('Insira o nome do alimento.', true); return; }
+  if (isNaN(hc100) || hc100 < 0)  { showToast('Insira um valor de HC válido.', true); return; }
   if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insira uma quantidade válida.', true); return; }
 
   let alimentoNcId = undefined;
-
   if (guardar && CONFIG.getToken()) {
     try {
       const existente = state.bdNC.find(e => e.nome.toLowerCase() === nome.toLowerCase());
@@ -272,7 +291,6 @@ async function submitNC() {
     await carregarBDNC();
     showToast('✓ Alimento guardado na BD!');
   }
-
   fecharModalNC();
 }
 
@@ -716,94 +734,6 @@ function selecionarProdutoNC(produto) {
   }
   setTimeout(() => document.getElementById('nc-prod-qty').focus(), 50);
 }
-
-// Sobrescrever submitNC para suportar modo produto
-const _submitNCOriginal = submitNC;
-// Redefine submitNC
-window.submitNC = async function() {
-  if (_ncMode === 'produto') {
-    const prodRaw = document.getElementById('nc-prod-val').value;
-    const qty     = parseFloat(document.getElementById('nc-prod-qty').value);
-    const contexto = state.ncContexto;
-
-    if (!prodRaw) { showToast('Seleciona um produto.', true); return; }
-    if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insere uma quantidade válida.', true); return; }
-
-    const produto = JSON.parse(prodRaw);
-    if (contexto !== 'bd') {
-      state[contexto].push({
-        nome: produto.nome,
-        qty,
-        hc100: produto.hcPor100,
-        hc: (produto.hcPor100 * qty) / 100,
-        nc: true,
-      });
-      renderTabela(contexto);
-      showToast('✓ ' + produto.nome + ' adicionado.');
-    }
-    fecharModalNC();
-    return;
-  }
-  // Modo manual — lógica original
-  await submitNCManual();
-};
-
-async function submitNCManual() {
-  const nome    = document.getElementById('nc-nome').value.trim();
-  const hc100   = parseFloat(document.getElementById('nc-hc100').value);
-  const qty     = parseFloat(document.getElementById('nc-qty').value);
-  const guardar = document.getElementById('nc-guardar').checked;
-  const contexto = state.ncContexto;
-
-  if (!nome)                    { showToast('Insira o nome do alimento.', true); return; }
-  if (isNaN(hc100) || hc100 < 0) { showToast('Insira um valor de HC válido.', true); return; }
-  if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insira uma quantidade válida.', true); return; }
-
-  let alimentoNcId = undefined;
-  if (guardar && CONFIG.getToken()) {
-    try {
-      const existente = state.bdNC.find(e => e.nome.toLowerCase() === nome.toLowerCase());
-      if (existente) {
-        alimentoNcId = existente.id;
-      } else {
-        const criado = await AlimentosNC.criar({ nome, hcPor100: hc100 });
-        alimentoNcId = criado.id;
-        await carregarBDNC();
-      }
-    } catch (err) {
-      showToast('⚠ Não foi possível guardar na BD: ' + err.message, true);
-    }
-  }
-
-  if (contexto !== 'bd') {
-    state[contexto].push({ nome, qty, hc100, hc: (hc100 * qty) / 100, nc: true, alimentoNcId });
-    renderTabela(contexto);
-    showToast(guardar ? '✓ Adicionado + guardado na BD!' : '✓ ' + nome + ' adicionado.');
-  } else {
-    await carregarBDNC();
-    showToast('✓ Alimento guardado na BD!');
-  }
-  fecharModalNC();
-}
-
-// Actualizar abrirModalNC para resetar modo
-const _abrirModalNCOriginal = window.abrirModalNC;
-window.abrirModalNC = function(contexto) {
-  state.ncContexto = contexto;
-  setNCMode('manual');
-  document.getElementById('nc-nome').value  = '';
-  document.getElementById('nc-hc100').value = '';
-  document.getElementById('nc-qty').value   = '';
-  document.getElementById('nc-prod-search').value = '';
-  document.getElementById('nc-prod-val').value    = '';
-  document.getElementById('nc-prod-qty-group').style.display = 'none';
-  // Na BD não precisa de quantidade
-  document.getElementById('nc-qty-group').style.display = contexto === 'bd' ? 'none' : '';
-  // Esconder modo produto na BD (já tem botão próprio)
-  document.getElementById('nc-mode-produto').style.display = contexto === 'bd' ? 'none' : '';
-  document.getElementById('modal-nc').classList.add('open');
-  setTimeout(() => document.getElementById('nc-nome').focus(), 100);
-};
 
 // ── PRODUTOS ──────────────────────────────
 let _prodTimer = null;
