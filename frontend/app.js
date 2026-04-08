@@ -22,31 +22,13 @@ const state = {
 document.addEventListener('DOMContentLoaded', async () => {
   setupNavTabs();
   setupNavToggle();
-  setupTokenBanner();
+  initAuth();
   await carregarGrupos();
-  await carregarBDNC();
+  if (Auth.isLoggedIn()) {
+    await carregarBDNC();
+    await carregarHistoricoRefeicoes();
+  }
 });
-
-// =============================================
-// TOKEN BANNER
-// =============================================
-function setupTokenBanner() {
-  const token = CONFIG.getToken();
-  const banner = document.getElementById('token-banner');
-  if (!token && banner) banner.style.display = 'flex';
-}
-
-async function guardarToken() {
-  const input = document.getElementById('token-input');
-  const token = input?.value?.trim();
-  if (!token) { showToast('Cola o token JWT no campo.', true); return; }
-  CONFIG.setToken(token);
-  document.getElementById('token-banner').style.display = 'none';
-  showToast('✓ Token guardado! A carregar dados...');
-  await carregarBDNC();
-  await carregarHistoricoRefeicoes();
-  await carregarReceitasGuardadas();
-}
 
 // =============================================
 // NAVEGAÇÃO
@@ -65,7 +47,6 @@ function setupNavTabs() {
       if (tab === 'lista')     renderListaAPI();
       if (tab === 'bd')        await carregarBDNC();
       if (tab === 'historico') await carregarHistoricoRefeicoes();
-      if (tab === 'receitas-guardadas') await carregarReceitasGuardadas();
     });
   });
 }
@@ -540,54 +521,6 @@ async function eliminarRefeicao(id) {
     await Refeicoes.eliminar(id);
     showToast('Refeição eliminada.');
     await carregarHistoricoRefeicoes();
-  } catch (err) {
-    showToast('Erro: ' + err.message, true);
-  }
-}
-
-// =============================================
-// RECEITAS GUARDADAS
-// =============================================
-async function carregarReceitasGuardadas() {
-  if (!CONFIG.getToken()) return;
-  try {
-    const json = await Receitas.listar(1, 50);
-    state.historicoReceitas = json.data;
-    renderReceitasGuardadas(json.meta.total);
-  } catch (err) {
-    console.warn('Erro ao carregar receitas:', err.message);
-  }
-}
-
-function renderReceitasGuardadas(total) {
-  const tbody = document.getElementById('rg-tbody');
-  const count = document.getElementById('rg-count');
-  if (!tbody) return;
-  if (count) count.textContent = total ?? state.historicoReceitas.length;
-  tbody.innerHTML = '';
-  if (!state.historicoReceitas.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">Nenhuma receita guardada ainda.</td></tr>';
-    return;
-  }
-  state.historicoReceitas.forEach(r => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td class="food-name">${escapeHtml(r.nome || '—')}</td>
-      <td>${new Date(r.createdAt).toLocaleDateString('pt-PT')}</td>
-      <td class="hc-value">${parseFloat(r.hcTotal).toFixed(1)} g</td>
-      <td class="hc-value">${parseFloat(r.hcPorDose).toFixed(1)} g</td>
-      <td>${parseFloat(r.quantidadeDose).toFixed(0)} g</td>
-      <td>${parseFloat(r.equivalencias).toFixed(1)} EQ</td>
-      <td><button class="btn-danger" onclick="eliminarReceitaGuardada('${r.id}')" title="Eliminar">✕</button></td>`;
-    tbody.appendChild(tr);
-  });
-}
-
-async function eliminarReceitaGuardada(id) {
-  try {
-    await Receitas.eliminar(id);
-    showToast('Receita eliminada.');
-    await carregarReceitasGuardadas();
   } catch (err) {
     showToast('Erro: ' + err.message, true);
   }

@@ -9,12 +9,37 @@
 </head>
 <body>
 
-  <!-- TOKEN BANNER -->
-  <div class="token-banner" id="token-banner" style="display:none">
-    <span>⚠ Define o teu token JWT para guardar dados na API:</span>
-    <input type="text" id="token-input" placeholder="Cola o token aqui..." />
-    <button class="btn btn-primary btn-sm" onclick="guardarToken()">Guardar</button>
-    <small>Obtém o token em: <code>POST /api/auth/login</code></small>
+  <!-- MODAL DE AUTENTICAÇÃO -->
+  <div class="auth-modal-overlay" id="auth-modal" data-mode="login">
+    <div class="auth-modal-box">
+      <div class="auth-modal-header">
+        <span class="brand-icon">⬡</span>
+        <h2 id="auth-modal-title">Entrar</h2>
+        <p>Calculador de Hidratos de Carbono</p>
+      </div>
+
+      <div class="form-group" id="auth-name-group" style="display:none">
+        <label>Nome</label>
+        <input type="text" id="auth-name" placeholder="O teu nome" autocomplete="name" />
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="auth-email" placeholder="email@exemplo.pt" autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="auth-password" placeholder="Mínimo 6 caracteres" autocomplete="current-password" />
+      </div>
+
+      <p class="auth-error" id="auth-error"></p>
+
+      <button class="btn btn-primary btn-full" id="auth-submit-btn" onclick="submitAuth()">Entrar</button>
+
+      <p class="auth-switch">
+        <span id="auth-switch-text">Não tens conta?</span>
+        <a href="#" id="auth-switch-link" onclick="toggleAuthMode(); return false;">Regista-te</a>
+      </p>
+    </div>
   </div>
 
   <!-- NAVBAR -->
@@ -29,8 +54,8 @@
       <a href="#" class="nav-link" data-tab="lista">Lista de Alimentos</a>
       <a href="#" class="nav-link" data-tab="bd">Base de Dados</a>
       <a href="#" class="nav-link" data-tab="historico">Histórico</a>
-      <a href="#" class="nav-link" data-tab="receitas-guardadas">Receitas Guardadas</a>
     </div>
+    <div id="nav-user" class="nav-user"></div>
     <div class="nav-toggle" id="navToggle">☰</div>
   </nav>
 
@@ -52,7 +77,6 @@
         <h2>Cálculo de Refeição</h2>
         <p>Adicione alimentos catalogados ou insira manualmente.</p>
       </div>
-
       <div class="two-col">
         <div class="card">
           <div class="card-title"><span class="pill">Catalogado</span> Alimento da Lista</div>
@@ -74,7 +98,6 @@
           </div>
           <button class="btn btn-primary" onclick="adicionarAlimentoCatalogado('refeicao')">+ Adicionar</button>
         </div>
-
         <div class="card card-accent">
           <div class="card-title"><span class="pill pill-orange">Não Catalogado</span> Inserção Manual</div>
           <div class="form-group">
@@ -98,10 +121,9 @@
           </div>
         </div>
       </div>
-
       <div class="card results-card">
         <div class="card-title">Refeição</div>
-        <table class="food-table" id="ref-table">
+        <table class="food-table">
           <thead><tr><th>Alimento</th><th>Quantidade</th><th>HC (g)</th><th></th></tr></thead>
           <tbody id="ref-tbody"></tbody>
         </table>
@@ -122,7 +144,6 @@
         <h2>Cálculo de Receita</h2>
         <p>Calcule os HC de uma receita completa e obtenha o valor por dose.</p>
       </div>
-
       <div class="two-col">
         <div class="card">
           <div class="card-title"><span class="pill">Catalogado</span> Ingrediente da Lista</div>
@@ -144,7 +165,6 @@
           </div>
           <button class="btn btn-primary" onclick="adicionarAlimentoCatalogado('receita')">+ Adicionar</button>
         </div>
-
         <div class="card card-accent">
           <div class="card-title"><span class="pill pill-orange">Não Catalogado</span> Ingrediente Manual</div>
           <div class="form-group">
@@ -168,19 +188,16 @@
           </div>
         </div>
       </div>
-
       <div class="card results-card">
         <div class="card-title">Ingredientes da Receita</div>
-        <table class="food-table" id="rec-table">
+        <table class="food-table">
           <thead><tr><th>Alimento</th><th>Quantidade</th><th>HC (g)</th><th></th></tr></thead>
           <tbody id="rec-tbody"></tbody>
         </table>
-
         <div class="form-group" style="margin-bottom:1rem">
           <label>Nome da Receita</label>
           <input type="text" id="rec-nome-receita" placeholder="ex: Bolo de chocolate" />
         </div>
-
         <div class="dose-row">
           <div class="form-group inline">
             <label>Quantidade total da Receita (g)</label>
@@ -191,7 +208,6 @@
             <input type="number" id="rec-dose-qty" placeholder="ex: 150" min="0" oninput="calcularReceita()" />
           </div>
         </div>
-
         <div class="totals">
           <div class="total-item"><span>HC Total Receita</span><strong id="rec-hc-total">0 g</strong></div>
           <div class="total-item"><span>HC por Dose</span><strong id="rec-hc-dose">0 g</strong></div>
@@ -218,7 +234,7 @@
           </select>
           <span id="lista-info" style="font-size:0.82rem;color:var(--text-muted);align-self:center;white-space:nowrap"></span>
         </div>
-        <table class="food-table" id="lista-table">
+        <table class="food-table">
           <thead><tr><th>Alimento</th><th>Grupo</th><th>HC/100g</th><th>Fonte</th></tr></thead>
           <tbody id="lista-tbody"></tbody>
         </table>
@@ -231,7 +247,6 @@
         <h2>Base de Dados — Alimentos Inseridos</h2>
         <p>Todos os alimentos que inseriu manualmente e guardou ficam registados aqui.</p>
       </div>
-
       <div class="card card-accent">
         <div class="card-title"><span class="pill pill-orange">Novo Registo</span> Adicionar Directamente</div>
         <div class="three-col">
@@ -250,7 +265,6 @@
         </div>
         <button class="btn btn-primary" onclick="guardarNaBD()">💾 Guardar na Base de Dados</button>
       </div>
-
       <div class="card results-card">
         <div class="card-title">Alimentos Registados <span class="count-badge" id="bd-count">0</span></div>
         <div class="search-bar">
@@ -284,23 +298,6 @@
       </div>
     </section>
 
-    <!-- ===== RECEITAS GUARDADAS ===== -->
-    <section class="tab-panel" id="tab-receitas-guardadas">
-      <div class="panel-header">
-        <h2>Receitas Guardadas</h2>
-        <p>Todas as receitas guardadas na base de dados.</p>
-      </div>
-      <div class="card results-card">
-        <div class="card-title">Receitas <span class="count-badge" id="rg-count">0</span></div>
-        <table class="food-table">
-          <thead><tr><th>Nome</th><th>Data</th><th>HC Total</th><th>HC/Dose</th><th>Qtd Dose (g)</th><th>Equivalências (dose)</th><th></th></tr></thead>
-          <tbody id="rg-tbody">
-            <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">A carregar...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
   </main>
 
   <footer class="footer">
@@ -312,6 +309,7 @@
   <script src="config.js"></script>
   <script src="data.js"></script>
   <script src="api.js"></script>
+  <script src="auth.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
