@@ -1,0 +1,155 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL") // usado pelo prisma migrate
+}
+
+// ─────────────────────────────────────────────
+// ALIMENTOS CATALOGADOS (tabela INSA / CHUC)
+// Populada via seed a partir do ficheiro CSV
+// ─────────────────────────────────────────────
+model Alimento {
+  id     Int    @id @default(autoincrement())
+  nome   String
+  grupo  String
+  hc100  Float  @map("hc100")  // HC por 100g/ml
+  fonte  String
+
+  @@index([nome])
+  @@index([grupo])
+  @@map("alimentos")
+}
+
+// ─────────────────────────────────────────────
+// UTILIZADORES
+// ─────────────────────────────────────────────
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  password  String   // bcrypt hash
+  role      Role     @default(USER)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
+
+  refeicoes          Refeicao[]
+  receitas           Receita[]
+  alimentosPersonais AlimentoNaoCatalogado[]
+
+  @@map("users")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+// ─────────────────────────────────────────────
+// ALIMENTOS NÃO CATALOGADOS
+// Guardados pelo utilizador quando insere um alimento manual
+// ─────────────────────────────────────────────
+model AlimentoNaoCatalogado {
+  id        String   @id @default(uuid())
+  nome      String
+  hcPor100  Float    @map("hc_por_100") // gramas de HC por 100g/ml
+  fonte     String?  // ex: "Embalagem", "USDA", etc.
+  notas     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Pode aparecer como ingrediente em refeições e receitas
+  itensRefeicao  ItemRefeicao[]
+  itensReceita   ItemReceita[]
+
+  @@unique([userId, nome]) // mesmo utilizador não pode ter dois iguais
+  @@map("alimentos_nao_catalogados")
+}
+
+// ─────────────────────────────────────────────
+// REFEIÇÕES
+// ─────────────────────────────────────────────
+model Refeicao {
+  id          String        @id @default(uuid())
+  nome        String?       // ex: "Almoço 2024-03-19"
+  hcTotal     Float         @map("hc_total")
+  equivalencias Float       @map("equivalencias") // hcTotal / 15
+  data        DateTime      @default(now())
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt      @map("updated_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  itens ItemRefeicao[]
+
+  @@map("refeicoes")
+}
+
+model ItemRefeicao {
+  id           String   @id @default(uuid())
+  nomeAlimento String   @map("nome_alimento") // sempre guardamos o nome (snapshot)
+  hcPor100     Float    @map("hc_por_100")
+  quantidade   Float    // gramas / ml
+  hcTotal      Float    @map("hc_total")
+  isCatalogado Boolean  @default(true) @map("is_catalogado")
+  fonte        String?  // INSA, CHUC, Manual...
+
+  refeicaoId String   @map("refeicao_id")
+  refeicao   Refeicao @relation(fields: [refeicaoId], references: [id], onDelete: Cascade)
+
+  // Ligação opcional ao alimento não catalogado (se aplicável)
+  alimentoNcId String?                @map("alimento_nc_id")
+  alimentoNc   AlimentoNaoCatalogado? @relation(fields: [alimentoNcId], references: [id], onDelete: SetNull)
+
+  @@map("itens_refeicao")
+}
+
+// ─────────────────────────────────────────────
+// RECEITAS
+// ─────────────────────────────────────────────
+model Receita {
+  id              String   @id @default(uuid())
+  nome            String
+  descricao       String?
+  quantidadeTotal Float    @map("quantidade_total") // gramas totais da receita
+  quantidadeDose  Float    @map("quantidade_dose")  // gramas por dose
+  hcTotal         Float    @map("hc_total")
+  hcPorDose       Float    @map("hc_por_dose")
+  equivalencias   Float    @map("equivalencias") // hcPorDose / 15
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt      @map("updated_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  ingredientes ItemReceita[]
+
+  @@map("receitas")
+}
+
+model ItemReceita {
+  id           String  @id @default(uuid())
+  nomeAlimento String  @map("nome_alimento")
+  hcPor100     Float   @map("hc_por_100")
+  quantidade   Float
+  hcTotal      Float   @map("hc_total")
+  isCatalogado Boolean @default(true) @map("is_catalogado")
+  fonte        String?
+
+  receitaId String  @map("receita_id")
+  receita   Receita @relation(fields: [receitaId], references: [id], onDelete: Cascade)
+
+  alimentoNcId String?                @map("alimento_nc_id")
+  alimentoNc   AlimentoNaoCatalogado? @relation(fields: [alimentoNcId], references: [id], onDelete: SetNull)
+
+  @@map("itens_receita")
+}

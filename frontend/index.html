@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculador HC</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- TOKEN BANNER -->
+  <div class="token-banner" id="token-banner" style="display:none">
+    <span>⚠ Define o teu token JWT para guardar dados na API:</span>
+    <input type="text" id="token-input" placeholder="Cola o token aqui..." />
+    <button class="btn btn-primary btn-sm" onclick="guardarToken()">Guardar</button>
+    <small>Obtém o token em: <code>POST /api/auth/login</code></small>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span class="brand-icon">⬡</span>
+      <span class="brand-name">Calculador<strong>HC</strong></span>
+    </div>
+    <div class="nav-links">
+      <a href="#" class="nav-link active" data-tab="refeicao">Refeição</a>
+      <a href="#" class="nav-link" data-tab="receita">Receitas</a>
+      <a href="#" class="nav-link" data-tab="lista">Lista de Alimentos</a>
+      <a href="#" class="nav-link" data-tab="bd">Base de Dados</a>
+      <a href="#" class="nav-link" data-tab="historico">Histórico</a>
+      <a href="#" class="nav-link" data-tab="receitas-guardadas">Receitas Guardadas</a>
+    </div>
+    <div class="nav-toggle" id="navToggle">☰</div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-content">
+      <p class="hero-label">Ferramenta clínica</p>
+      <h1 class="hero-title">Calculador de<br /><em>Hidratos de Carbono</em></h1>
+      <p class="hero-sub">Baseado na tabela INSA e nos dados do CHUC — para cálculo rigoroso de HC em refeições e receitas.</p>
+    </div>
+    <div class="hero-badge">HC</div>
+  </header>
+
+  <main class="main">
+
+    <!-- ===== REFEIÇÃO ===== -->
+    <section class="tab-panel active" id="tab-refeicao">
+      <div class="panel-header">
+        <h2>Cálculo de Refeição</h2>
+        <p>Adicione alimentos catalogados ou insira manualmente.</p>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title"><span class="pill">Catalogado</span> Alimento da Lista</div>
+          <div class="form-group">
+            <label>Grupo</label>
+            <select id="ref-grupo" onchange="filtrarAlimentos('ref')">
+              <option value="">— Selecionar Grupo —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Alimento</label>
+            <select id="ref-alimento">
+              <option value="">— Selecionar Alimento —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Quantidade (g ou ml)</label>
+            <input type="number" id="ref-qty" placeholder="ex: 150" min="0" />
+          </div>
+          <button class="btn btn-primary" onclick="adicionarAlimentoCatalogado('refeicao')">+ Adicionar</button>
+        </div>
+
+        <div class="card card-accent">
+          <div class="card-title"><span class="pill pill-orange">Não Catalogado</span> Inserção Manual</div>
+          <div class="form-group">
+            <label>Nome do Alimento</label>
+            <input type="text" id="ref-nc-nome" placeholder="ex: Bolo de cenoura artesanal" />
+          </div>
+          <div class="form-group">
+            <label>HC por 100g / ml</label>
+            <input type="number" id="ref-nc-hc100" placeholder="ex: 42.5" min="0" step="0.1" />
+          </div>
+          <div class="form-group">
+            <label>Quantidade (g ou ml)</label>
+            <input type="number" id="ref-nc-qty" placeholder="ex: 80" min="0" />
+          </div>
+          <div class="save-row">
+            <button class="btn btn-primary" onclick="adicionarNaoCatalogado('refeicao')">+ Adicionar</button>
+            <label class="toggle-label">
+              <input type="checkbox" id="ref-nc-guardar" checked />
+              <span>Guardar na BD</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card results-card">
+        <div class="card-title">Refeição</div>
+        <table class="food-table" id="ref-table">
+          <thead><tr><th>Alimento</th><th>Quantidade</th><th>HC (g)</th><th></th></tr></thead>
+          <tbody id="ref-tbody"></tbody>
+        </table>
+        <div class="totals">
+          <div class="total-item"><span>HC Total</span><strong id="ref-hc-total">0 g</strong></div>
+          <div class="total-item highlight"><span>Equivalências</span><strong id="ref-eq-total">EQ: 0.0</strong></div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="guardarRefeicao()">💾 Guardar Refeição</button>
+          <button class="btn btn-ghost" onclick="limparTabela('refeicao')">Limpar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== RECEITAS ===== -->
+    <section class="tab-panel" id="tab-receita">
+      <div class="panel-header">
+        <h2>Cálculo de Receita</h2>
+        <p>Calcule os HC de uma receita completa e obtenha o valor por dose.</p>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title"><span class="pill">Catalogado</span> Ingrediente da Lista</div>
+          <div class="form-group">
+            <label>Grupo</label>
+            <select id="rec-grupo" onchange="filtrarAlimentos('rec')">
+              <option value="">— Selecionar Grupo —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Alimento</label>
+            <select id="rec-alimento">
+              <option value="">— Selecionar Alimento —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Quantidade (g ou ml)</label>
+            <input type="number" id="rec-qty" placeholder="ex: 200" min="0" />
+          </div>
+          <button class="btn btn-primary" onclick="adicionarAlimentoCatalogado('receita')">+ Adicionar</button>
+        </div>
+
+        <div class="card card-accent">
+          <div class="card-title"><span class="pill pill-orange">Não Catalogado</span> Ingrediente Manual</div>
+          <div class="form-group">
+            <label>Nome do Ingrediente</label>
+            <input type="text" id="rec-nc-nome" placeholder="ex: Farinha de espelta" />
+          </div>
+          <div class="form-group">
+            <label>HC por 100g / ml</label>
+            <input type="number" id="rec-nc-hc100" placeholder="ex: 65.0" min="0" step="0.1" />
+          </div>
+          <div class="form-group">
+            <label>Quantidade (g ou ml)</label>
+            <input type="number" id="rec-nc-qty" placeholder="ex: 300" min="0" />
+          </div>
+          <div class="save-row">
+            <button class="btn btn-primary" onclick="adicionarNaoCatalogado('receita')">+ Adicionar</button>
+            <label class="toggle-label">
+              <input type="checkbox" id="rec-nc-guardar" checked />
+              <span>Guardar na BD</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card results-card">
+        <div class="card-title">Ingredientes da Receita</div>
+        <table class="food-table" id="rec-table">
+          <thead><tr><th>Alimento</th><th>Quantidade</th><th>HC (g)</th><th></th></tr></thead>
+          <tbody id="rec-tbody"></tbody>
+        </table>
+
+        <div class="form-group" style="margin-bottom:1rem">
+          <label>Nome da Receita</label>
+          <input type="text" id="rec-nome-receita" placeholder="ex: Bolo de chocolate" />
+        </div>
+
+        <div class="dose-row">
+          <div class="form-group inline">
+            <label>Quantidade total da Receita (g)</label>
+            <input type="number" id="rec-total-qty" placeholder="ex: 900" min="0" oninput="calcularReceita()" />
+          </div>
+          <div class="form-group inline">
+            <label>Quantidade da Dose (g)</label>
+            <input type="number" id="rec-dose-qty" placeholder="ex: 150" min="0" oninput="calcularReceita()" />
+          </div>
+        </div>
+
+        <div class="totals">
+          <div class="total-item"><span>HC Total Receita</span><strong id="rec-hc-total">0 g</strong></div>
+          <div class="total-item"><span>HC por Dose</span><strong id="rec-hc-dose">0 g</strong></div>
+          <div class="total-item highlight"><span>Equivalências (dose)</span><strong id="rec-eq-total">EQ: 0.0</strong></div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="guardarReceita()">💾 Guardar Receita</button>
+          <button class="btn btn-ghost" onclick="limparTabela('receita')">Limpar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== LISTA DE ALIMENTOS ===== -->
+    <section class="tab-panel" id="tab-lista">
+      <div class="panel-header">
+        <h2>Lista de Alimentos</h2>
+        <p>Consulte todos os alimentos catalogados com os respetivos valores de HC.</p>
+      </div>
+      <div class="card">
+        <div class="search-bar">
+          <input type="text" id="lista-search" placeholder="Pesquisar alimento..." oninput="filtrarLista()" />
+          <select id="lista-grupo" onchange="filtrarLista()">
+            <option value="">Todos os grupos</option>
+          </select>
+          <span id="lista-info" style="font-size:0.82rem;color:var(--text-muted);align-self:center;white-space:nowrap"></span>
+        </div>
+        <table class="food-table" id="lista-table">
+          <thead><tr><th>Alimento</th><th>Grupo</th><th>HC/100g</th><th>Fonte</th></tr></thead>
+          <tbody id="lista-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== BASE DE DADOS ===== -->
+    <section class="tab-panel" id="tab-bd">
+      <div class="panel-header">
+        <h2>Base de Dados — Alimentos Inseridos</h2>
+        <p>Todos os alimentos que inseriu manualmente e guardou ficam registados aqui.</p>
+      </div>
+
+      <div class="card card-accent">
+        <div class="card-title"><span class="pill pill-orange">Novo Registo</span> Adicionar Directamente</div>
+        <div class="three-col">
+          <div class="form-group">
+            <label>Nome do Alimento</label>
+            <input type="text" id="bd-nome" placeholder="ex: Quinoa cozida" />
+          </div>
+          <div class="form-group">
+            <label>HC por 100g / ml</label>
+            <input type="number" id="bd-hc100" placeholder="ex: 21.3" min="0" step="0.1" />
+          </div>
+          <div class="form-group">
+            <label>Fonte / Nota</label>
+            <input type="text" id="bd-fonte" placeholder="ex: Embalagem, USDA..." />
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="guardarNaBD()">💾 Guardar na Base de Dados</button>
+      </div>
+
+      <div class="card results-card">
+        <div class="card-title">Alimentos Registados <span class="count-badge" id="bd-count">0</span></div>
+        <div class="search-bar">
+          <input type="text" id="bd-search" placeholder="Pesquisar na base de dados..." oninput="filtrarBD()" />
+          <button class="btn btn-ghost btn-sm" onclick="exportarBD()">⬇ Exportar CSV</button>
+        </div>
+        <table class="food-table">
+          <thead><tr><th>Alimento</th><th>HC/100g</th><th>Fonte</th><th>Data</th><th></th></tr></thead>
+          <tbody id="bd-tbody"></tbody>
+        </table>
+        <div id="bd-empty" class="empty-state" style="display:none">
+          <p>Nenhum alimento registado ainda.<br/>Insira um alimento não catalogado e marque "Guardar na BD".</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== HISTÓRICO ===== -->
+    <section class="tab-panel" id="tab-historico">
+      <div class="panel-header">
+        <h2>Histórico de Refeições</h2>
+        <p>Todas as refeições guardadas na base de dados.</p>
+      </div>
+      <div class="card results-card">
+        <div class="card-title">Refeições Guardadas</div>
+        <table class="food-table">
+          <thead><tr><th>Nome</th><th>Data</th><th>HC Total</th><th>Equivalências</th><th></th></tr></thead>
+          <tbody id="hist-tbody">
+            <tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted)">A carregar...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== RECEITAS GUARDADAS ===== -->
+    <section class="tab-panel" id="tab-receitas-guardadas">
+      <div class="panel-header">
+        <h2>Receitas Guardadas</h2>
+        <p>Todas as receitas guardadas na base de dados.</p>
+      </div>
+      <div class="card results-card">
+        <div class="card-title">Receitas <span class="count-badge" id="rg-count">0</span></div>
+        <table class="food-table">
+          <thead><tr><th>Nome</th><th>Data</th><th>HC Total</th><th>HC/Dose</th><th>Qtd Dose (g)</th><th>Equivalências (dose)</th><th></th></tr></thead>
+          <tbody id="rg-tbody">
+            <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">A carregar...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <p>Baseado nos dados da <strong>Tabela INSA</strong> e do <strong>CHUC</strong> · Este site não guarda cookies · Uso responsável</p>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
