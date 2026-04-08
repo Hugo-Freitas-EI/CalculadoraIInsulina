@@ -54,6 +54,7 @@
       <a href="#" class="nav-link" data-tab="lista">Lista de Alimentos</a>
       <a href="#" class="nav-link" data-tab="bd">Base de Dados</a>
       <a href="#" class="nav-link" data-tab="historico">Histórico</a>
+      <a href="#" class="nav-link" data-tab="receitas-guardadas">Receitas Guardadas</a>
     </div>
     <div id="nav-user" class="nav-user"></div>
     <div class="nav-toggle" id="navToggle">☰</div>
@@ -293,6 +294,23 @@
           <thead><tr><th>Nome</th><th>Data</th><th>HC Total</th><th>Equivalências</th><th></th></tr></thead>
           <tbody id="hist-tbody">
             <tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted)">A carregar...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== RECEITAS GUARDADAS ===== -->
+    <section class="tab-panel" id="tab-receitas-guardadas">
+      <div class="panel-header">
+        <h2>Receitas Guardadas</h2>
+        <p>Todas as receitas guardadas na base de dados.</p>
+      </div>
+      <div class="card results-card">
+        <div class="card-title">Receitas <span class="count-badge" id="rg-count">0</span></div>
+        <table class="food-table">
+          <thead><tr><th>Nome</th><th>Data</th><th>HC Total</th><th>HC/Dose</th><th>Qtd Dose (g)</th><th>Equivalências (dose)</th><th></th></tr></thead>
+          <tbody id="rg-tbody">
+            <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">A carregar...</td></tr>
           </tbody>
         </table>
       </div>
