@@ -125,3 +125,37 @@ const Receitas = {
     return apiFetch(`/receitas/${id}`, { method: 'DELETE' });
   },
 };
+
+// ─────────────────────────────────────────────
+// PRODUTOS
+// ─────────────────────────────────────────────
+const Produtos = {
+  listar(search = '', page = 1, limit = 50) {
+    const params = new URLSearchParams({ page, limit });
+    if (search) params.set('search', search);
+    return apiFetch(`/produtos?${params}`);
+  },
+  criar(dados) {
+    return apiFetch('/produtos', { method: 'POST', body: JSON.stringify(dados) });
+  },
+  actualizar(id, dados) {
+    return apiFetch(`/produtos/${id}`, { method: 'PUT', body: JSON.stringify(dados) });
+  },
+  eliminar(id) {
+    return apiFetch(`/produtos/${id}`, { method: 'DELETE' });
+  },
+};
+
+// ─────────────────────────────────────────────
+// PRODUTOS
+// ─────────────────────────────────────────────
+const Produtos = {
+  listar(search = '', page = 1, limit = 50) {
+    const params = new URLSearchParams({ page, limit });
+    if (search) params.set('search', search);
+    return apiFetch(`/produtos?${params}`);
+  },
+  criar(dados) { return apiFetch('/produtos', { method: 'POST', body: JSON.stringify(dados) }); },
+  actualizar(id, dados) { return apiFetch(`/produtos/${id}`, { method: 'PUT', body: JSON.stringify(dados) }); },
+  eliminar(id) { return apiFetch(`/produtos/${id}`, { method: 'DELETE' }); },
+};

@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await carregarBDNC();
     await carregarHistoricoRefeicoes();
     await carregarReceitasGuardadas();
+    await carregarProdutos();
   }
 });
 
@@ -40,6 +41,7 @@ function setupTabs() {
         await carregarHistoricoRefeicoes();
         await carregarReceitasGuardadas();
         await carregarBDNC();
+        await carregarProdutos();
       }
     });
   });
@@ -635,4 +637,479 @@ function showToast(msg, isError = false) {
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── NC MODE ───────────────────────────────
+let _ncMode = 'manual';
+
+function setNCMode(mode) {
+  _ncMode = mode;
+  document.getElementById('nc-mode-manual').classList.toggle('active', mode === 'manual');
+  document.getElementById('nc-mode-produto').classList.toggle('active', mode === 'produto');
+  document.getElementById('nc-form-manual').style.display  = mode === 'manual'  ? '' : 'none';
+  document.getElementById('nc-form-produto').style.display = mode === 'produto' ? '' : 'none';
+}
+
+// ── PRODUTO NC SEARCH ─────────────────────
+async function onProdutoNCSearch() {
+  const q = document.getElementById('nc-prod-search').value.trim();
+  // Limpar selecção se apagou texto
+  if (!q) {
+    document.getElementById('nc-prod-val').value = '';
+    document.getElementById('nc-prod-qty-group').style.display = 'none';
+    fecharDropdown('nc-prod');
+    return;
+  }
+  await renderProdutoDropdown(q);
+}
+
+async function onProdutoNCFocus() {
+  const q = document.getElementById('nc-prod-search').value.trim();
+  await renderProdutoDropdown(q || '');
+}
+
+async function renderProdutoDropdown(query) {
+  const dd = document.getElementById('nc-prod-dropdown');
+  dd.innerHTML = '<div class="dropdown-empty">A pesquisar...</div>';
+  dd.classList.add('open');
+  try {
+    const json = await Produtos.listar(query, 1, 20);
+    if (!json.data.length) {
+      dd.innerHTML = '<div class="dropdown-empty">Nenhum produto encontrado.</div>';
+      return;
+    }
+    dd.innerHTML = '';
+    json.data.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'dropdown-item';
+      div.innerHTML = `
+        <div class="dropdown-item-nome">${escapeHtml(p.nome)}${p.marca ? ' <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>' : ''}</div>
+        <div class="dropdown-item-hc">${p.hcPor100} g HC/100g${p.porcaoPadrao ? ' · porção ' + p.porcaoPadrao + 'g' : ''}</div>`;
+      div.addEventListener('mousedown', () => selecionarProdutoNC(p));
+      dd.appendChild(div);
+    });
+  } catch {
+    dd.innerHTML = '<div class="dropdown-empty">Erro ao carregar produtos.</div>';
+  }
+}
+
+function selecionarProdutoNC(produto) {
+  document.getElementById('nc-prod-search').value = produto.nome + (produto.marca ? ' · ' + produto.marca : '');
+  document.getElementById('nc-prod-val').value    = JSON.stringify(produto);
+  fecharDropdown('nc-prod');
+  // Mostrar campo de quantidade
+  const qtyGroup = document.getElementById('nc-prod-qty-group');
+  qtyGroup.style.display = '';
+  // Sugerir porção padrão
+  const hint = document.getElementById('nc-prod-porcao-hint');
+  if (produto.porcaoPadrao) {
+    document.getElementById('nc-prod-qty').value = produto.porcaoPadrao;
+    hint.textContent = `Porção sugerida: ${produto.porcaoPadrao}g`;
+  } else {
+    document.getElementById('nc-prod-qty').value = '';
+    hint.textContent = '';
+  }
+  setTimeout(() => document.getElementById('nc-prod-qty').focus(), 50);
+}
+
+// Sobrescrever submitNC para suportar modo produto
+const _submitNCOriginal = submitNC;
+// Redefine submitNC
+window.submitNC = async function() {
+  if (_ncMode === 'produto') {
+    const prodRaw = document.getElementById('nc-prod-val').value;
+    const qty     = parseFloat(document.getElementById('nc-prod-qty').value);
+    const contexto = state.ncContexto;
+
+    if (!prodRaw) { showToast('Seleciona um produto.', true); return; }
+    if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insere uma quantidade válida.', true); return; }
+
+    const produto = JSON.parse(prodRaw);
+    if (contexto !== 'bd') {
+      state[contexto].push({
+        nome: produto.nome,
+        qty,
+        hc100: produto.hcPor100,
+        hc: (produto.hcPor100 * qty) / 100,
+        nc: true,
+      });
+      renderTabela(contexto);
+      showToast('✓ ' + produto.nome + ' adicionado.');
+    }
+    fecharModalNC();
+    return;
+  }
+  // Modo manual — lógica original
+  await submitNCManual();
+};
+
+async function submitNCManual() {
+  const nome    = document.getElementById('nc-nome').value.trim();
+  const hc100   = parseFloat(document.getElementById('nc-hc100').value);
+  const qty     = parseFloat(document.getElementById('nc-qty').value);
+  const guardar = document.getElementById('nc-guardar').checked;
+  const contexto = state.ncContexto;
+
+  if (!nome)                    { showToast('Insira o nome do alimento.', true); return; }
+  if (isNaN(hc100) || hc100 < 0) { showToast('Insira um valor de HC válido.', true); return; }
+  if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insira uma quantidade válida.', true); return; }
+
+  let alimentoNcId = undefined;
+  if (guardar && CONFIG.getToken()) {
+    try {
+      const existente = state.bdNC.find(e => e.nome.toLowerCase() === nome.toLowerCase());
+      if (existente) {
+        alimentoNcId = existente.id;
+      } else {
+        const criado = await AlimentosNC.criar({ nome, hcPor100: hc100 });
+        alimentoNcId = criado.id;
+        await carregarBDNC();
+      }
+    } catch (err) {
+      showToast('⚠ Não foi possível guardar na BD: ' + err.message, true);
+    }
+  }
+
+  if (contexto !== 'bd') {
+    state[contexto].push({ nome, qty, hc100, hc: (hc100 * qty) / 100, nc: true, alimentoNcId });
+    renderTabela(contexto);
+    showToast(guardar ? '✓ Adicionado + guardado na BD!' : '✓ ' + nome + ' adicionado.');
+  } else {
+    await carregarBDNC();
+    showToast('✓ Alimento guardado na BD!');
+  }
+  fecharModalNC();
+}
+
+// Actualizar abrirModalNC para resetar modo
+const _abrirModalNCOriginal = window.abrirModalNC;
+window.abrirModalNC = function(contexto) {
+  state.ncContexto = contexto;
+  setNCMode('manual');
+  document.getElementById('nc-nome').value  = '';
+  document.getElementById('nc-hc100').value = '';
+  document.getElementById('nc-qty').value   = '';
+  document.getElementById('nc-prod-search').value = '';
+  document.getElementById('nc-prod-val').value    = '';
+  document.getElementById('nc-prod-qty-group').style.display = 'none';
+  // Na BD não precisa de quantidade
+  document.getElementById('nc-qty-group').style.display = contexto === 'bd' ? 'none' : '';
+  // Esconder modo produto na BD (já tem botão próprio)
+  document.getElementById('nc-mode-produto').style.display = contexto === 'bd' ? 'none' : '';
+  document.getElementById('modal-nc').classList.add('open');
+  setTimeout(() => document.getElementById('nc-nome').focus(), 100);
+};
+
+// ── PRODUTOS ──────────────────────────────
+let _prodTimer = null;
+let _prodState = { lista: [] };
+
+async function carregarProdutos() {
+  if (!CONFIG.getToken()) return;
+  try {
+    const json = await Produtos.listar('', 1, 100);
+    _prodState.lista = json.data;
+    renderProdutos(json.data);
+  } catch (err) { console.warn(err.message); }
+}
+
+function filtrarProdutos() {
+  clearTimeout(_prodTimer);
+  _prodTimer = setTimeout(async () => {
+    const q = document.getElementById('prod-search').value.trim();
+    try {
+      const json = await Produtos.listar(q, 1, 100);
+      renderProdutos(json.data);
+    } catch { renderProdutos(_prodState.lista); }
+  }, 300);
+}
+
+function renderProdutos(lista) {
+  const listEl = document.getElementById('prod-list');
+  listEl.innerHTML = '';
+  if (!lista.length) {
+    listEl.innerHTML = '<div class="empty-list">Nenhum produto registado ainda.</div>';
+    return;
+  }
+  lista.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'prod-card';
+    div.innerHTML = `
+      <div class="prod-card-info">
+        <div class="prod-card-nome">${escapeHtml(p.nome)}</div>
+        <div class="prod-card-marca">${p.marca ? escapeHtml(p.marca) : '—'}${p.notas ? ' · ' + escapeHtml(p.notas) : ''}</div>
+      </div>
+      <div class="prod-card-hc">
+        <div class="prod-card-hc-val">${parseFloat(p.hcPor100).toFixed(1)}g/100g</div>
+        <div class="prod-card-porcao">${p.porcaoPadrao ? 'Porção: ' + p.porcaoPadrao + 'g' : ''}</div>
+      </div>
+      <div class="prod-card-actions">
+        <button class="btn-edit" onclick="editarProduto('${p.id}')" title="Editar">✏</button>
+        <button class="btn-danger" onclick="eliminarProduto('${p.id}')" title="Eliminar">✕</button>
+      </div>`;
+    listEl.appendChild(div);
+  });
+}
+
+function abrirModalProduto() {
+  document.getElementById('prod-nome').value   = '';
+  document.getElementById('prod-marca').value  = '';
+  document.getElementById('prod-hc100').value  = '';
+  document.getElementById('prod-porcao').value = '';
+  document.getElementById('prod-notas').value  = '';
+  document.getElementById('prod-edit-id').value = '';
+  document.getElementById('modal-produto-title').textContent = 'Novo produto';
+  document.getElementById('modal-produto').classList.add('open');
+  setTimeout(() => document.getElementById('prod-nome').focus(), 100);
+}
+
+function editarProduto(id) {
+  const p = _prodState.lista.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('prod-nome').value   = p.nome;
+  document.getElementById('prod-marca').value  = p.marca || '';
+  document.getElementById('prod-hc100').value  = p.hcPor100;
+  document.getElementById('prod-porcao').value = p.porcaoPadrao || '';
+  document.getElementById('prod-notas').value  = p.notas || '';
+  document.getElementById('prod-edit-id').value = p.id;
+  document.getElementById('modal-produto-title').textContent = 'Editar produto';
+  document.getElementById('modal-produto').classList.add('open');
+}
+
+async function submitProduto() {
+  const nome   = document.getElementById('prod-nome').value.trim();
+  const marca  = document.getElementById('prod-marca').value.trim();
+  const hcPor100 = parseFloat(document.getElementById('prod-hc100').value);
+  const porcao   = parseFloat(document.getElementById('prod-porcao').value);
+  const notas  = document.getElementById('prod-notas').value.trim();
+  const editId = document.getElementById('prod-edit-id').value;
+
+  if (!nome)                       { showToast('Insere o nome do produto.', true); return; }
+  if (isNaN(hcPor100) || hcPor100 < 0) { showToast('Insere um valor de HC válido.', true); return; }
+
+  const dados = {
+    nome,
+    ...(marca  && { marca }),
+    hcPor100,
+    ...(porcao && !isNaN(porcao) && { porcaoPadrao: porcao }),
+    ...(notas  && { notas }),
+  };
+
+  try {
+    if (editId) {
+      await Produtos.actualizar(editId, dados);
+      showToast('✓ Produto actualizado!');
+    } else {
+      await Produtos.criar(dados);
+      showToast('✓ Produto guardado!');
+    }
+    fecharModal('modal-produto');
+    await carregarProdutos();
+  } catch (err) {
+    showToast('Erro: ' + err.message, true);
+  }
+}
+
+async function eliminarProduto(id) {
+  try {
+    await Produtos.eliminar(id);
+    showToast('Produto eliminado.');
+    await carregarProdutos();
+  } catch (err) { showToast('Erro: ' + err.message, true); }
+}
+
+// ── PRODUTOS ──────────────────────────────
+let produtosCache = [];
+
+async function carregarProdutos() {
+  if (!CONFIG.getToken()) return;
+  const search = (document.getElementById('prod-search')?.value || '').trim();
+  try {
+    const json = await Produtos.listar(search, 1, 50);
+    produtosCache = json.data;
+    renderProdutos(json.data);
+  } catch (err) { console.warn(err.message); }
+}
+
+function renderProdutos(lista) {
+  const listEl = document.getElementById('prod-list');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  if (!lista.length) {
+    listEl.innerHTML = '<div class="empty-list">Nenhum produto registado ainda.</div>';
+    return;
+  }
+  lista.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'produto-item';
+    const porcaoInfo = p.porcaoPadrao
+      ? `Porção: ${p.porcaoPadrao}g → ${((p.hcPor100 * p.porcaoPadrao) / 100).toFixed(1)}g HC`
+      : '';
+    div.innerHTML = `
+      <div class="produto-item-info">
+        <div class="produto-item-nome">${escapeHtml(p.nome)}</div>
+        <div class="produto-item-marca">${p.marca ? escapeHtml(p.marca) : ''}${p.marca && porcaoInfo ? ' · ' : ''}${porcaoInfo}</div>
+      </div>
+      <div class="produto-item-hc">
+        <div class="produto-item-hc-val">${parseFloat(p.hcPor100).toFixed(1)}g/100g</div>
+      </div>
+      <div class="produto-item-actions">
+        <button class="btn-edit" onclick="editarProduto('${p.id}')">✏</button>
+        <button class="btn-danger" onclick="eliminarProduto('${p.id}')">✕</button>
+      </div>`;
+    listEl.appendChild(div);
+  });
+}
+
+let produtosTimer = null;
+function filtrarProdutos() {
+  clearTimeout(produtosTimer);
+  produtosTimer = setTimeout(() => carregarProdutos(), 300);
+}
+
+// ── MODAL PRODUTO ─────────────────────────
+function abrirModalProduto() {
+  document.getElementById('produto-modal-title').textContent = 'Novo produto';
+  document.getElementById('produto-nome').value   = '';
+  document.getElementById('produto-marca').value  = '';
+  document.getElementById('produto-hc100').value  = '';
+  document.getElementById('produto-porcao').value = '';
+  document.getElementById('produto-notas').value  = '';
+  document.getElementById('produto-edit-id').value = '';
+  document.getElementById('modal-produto').classList.add('open');
+  setTimeout(() => document.getElementById('produto-nome').focus(), 100);
+}
+
+function editarProduto(id) {
+  const p = produtosCache.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('produto-modal-title').textContent = 'Editar produto';
+  document.getElementById('produto-nome').value   = p.nome;
+  document.getElementById('produto-marca').value  = p.marca  || '';
+  document.getElementById('produto-hc100').value  = p.hcPor100;
+  document.getElementById('produto-porcao').value = p.porcaoPadrao || '';
+  document.getElementById('produto-notas').value  = p.notas  || '';
+  document.getElementById('produto-edit-id').value = p.id;
+  document.getElementById('modal-produto').classList.add('open');
+}
+
+async function submitProduto() {
+  const nome    = document.getElementById('produto-nome').value.trim();
+  const marca   = document.getElementById('produto-marca').value.trim();
+  const hcPor100 = parseFloat(document.getElementById('produto-hc100').value);
+  const porcao  = parseFloat(document.getElementById('produto-porcao').value);
+  const notas   = document.getElementById('produto-notas').value.trim();
+  const editId  = document.getElementById('produto-edit-id').value;
+
+  if (!nome)                      { showToast('Insere o nome do produto.', true); return; }
+  if (isNaN(hcPor100) || hcPor100 < 0) { showToast('Insere um valor de HC válido.', true); return; }
+
+  const dados = {
+    nome,
+    hcPor100,
+    ...(marca  && { marca }),
+    ...(notas  && { notas }),
+    ...(!isNaN(porcao) && porcao > 0 && { porcaoPadrao: porcao }),
+  };
+
+  try {
+    if (editId) {
+      await Produtos.actualizar(editId, dados);
+      showToast('✓ Produto actualizado!');
+    } else {
+      await Produtos.criar(dados);
+      showToast('✓ Produto guardado!');
+    }
+    fecharModal('modal-produto');
+    await carregarProdutos();
+  } catch (err) {
+    showToast('Erro: ' + err.message, true);
+  }
+}
+
+async function eliminarProduto(id) {
+  try {
+    await Produtos.eliminar(id);
+    showToast('Produto eliminado.');
+    await carregarProdutos();
+  } catch (err) {
+    showToast('Erro: ' + err.message, true);
+  }
+}
+
+// ── MODAL NC — MODO PRODUTOS ──────────────
+let ncProdutoSelecionado = null;
+
+function setNCMode(mode) {
+  document.getElementById('nc-mode-manual').classList.toggle('active', mode === 'manual');
+  document.getElementById('nc-mode-produto').classList.toggle('active', mode === 'produto');
+  document.getElementById('nc-panel-manual').style.display  = mode === 'manual'  ? 'block' : 'none';
+  document.getElementById('nc-panel-produto').style.display = mode === 'produto' ? 'block' : 'none';
+  if (mode === 'produto') {
+    ncProdutoSelecionado = null;
+    document.getElementById('nc-produto-selecionado').style.display = 'none';
+    document.getElementById('nc-produto-search').value = '';
+    renderProdutosNC(produtosCache);
+    setTimeout(() => document.getElementById('nc-produto-search').focus(), 100);
+  }
+}
+
+function pesquisarProdutosNC() {
+  const q = document.getElementById('nc-produto-search').value.toLowerCase();
+  const filtrado = produtosCache.filter(p =>
+    p.nome.toLowerCase().includes(q) || (p.marca || '').toLowerCase().includes(q)
+  );
+  renderProdutosNC(filtrado);
+}
+
+function renderProdutosNC(lista) {
+  const listEl = document.getElementById('nc-produtos-list');
+  listEl.innerHTML = '';
+  if (!lista.length) {
+    listEl.innerHTML = '<div class="empty-list" style="padding:16px">Nenhum produto encontrado.</div>';
+    return;
+  }
+  lista.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'produto-pick-item';
+    const porcaoInfo = p.porcaoPadrao ? ` · Porção: ${p.porcaoPadrao}g` : '';
+    div.innerHTML = `
+      <div class="produto-pick-nome">${escapeHtml(p.nome)}${p.marca ? ' <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>' : ''}</div>
+      <div class="produto-pick-meta">${parseFloat(p.hcPor100).toFixed(1)}g HC/100g${porcaoInfo}</div>`;
+    div.onclick = () => selecionarProdutoNC(p);
+    listEl.appendChild(div);
+  });
+}
+
+function selecionarProdutoNC(produto) {
+  ncProdutoSelecionado = produto;
+  const porcaoSugerida = produto.porcaoPadrao || '';
+  document.getElementById('nc-produto-sel-info').innerHTML = `
+    <strong>${escapeHtml(produto.nome)}</strong>${produto.marca ? ` · ${escapeHtml(produto.marca)}` : ''}<br>
+    <span style="font-size:0.82rem;color:var(--text-muted)">${parseFloat(produto.hcPor100).toFixed(1)}g HC/100g${produto.porcaoPadrao ? ` · Porção sugerida: ${produto.porcaoPadrao}g` : ''}</span>`;
+  document.getElementById('nc-produto-qty').value = porcaoSugerida;
+  document.getElementById('nc-produto-selecionado').style.display = 'block';
+  // Esconder lista
+  document.getElementById('nc-produtos-list').style.display = 'none';
+  setTimeout(() => document.getElementById('nc-produto-qty').focus(), 100);
+}
+
+async function adicionarProdutoNC() {
+  if (!ncProdutoSelecionado) return;
+  const qty = parseFloat(document.getElementById('nc-produto-qty').value);
+  const contexto = state.ncContexto;
+
+  if (!qty || qty <= 0) { showToast('Insere uma quantidade válida.', true); return; }
+
+  const p = ncProdutoSelecionado;
+  state[contexto].push({
+    nome:  p.nome + (p.marca ? ` (${p.marca})` : ''),
+    qty,
+    hc100: p.hcPor100,
+    hc:    (p.hcPor100 * qty) / 100,
+    nc:    true,
+  });
+  renderTabela(contexto);
+  fecharModalNC();
+  showToast('✓ ' + p.nome + ' adicionado.');
 }

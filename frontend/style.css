@@ -530,3 +530,142 @@ body {
   border-color: var(--accent) !important;
   background: var(--surface) !important;
 }
+
+/* ── NC MODE TOGGLE ──────────────────────── */
+.nc-mode-toggle {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  background: var(--bg);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+}
+.nc-mode-btn {
+  flex: 1;
+  padding: 7px 8px;
+  border: none;
+  background: transparent;
+  font-family: var(--font);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.nc-mode-btn.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+/* ── PRODUTO CARD ────────────────────────── */
+.prod-card {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prod-card:last-child { border-bottom: none; }
+.prod-card-info { flex: 1; }
+.prod-card-nome { font-size: 0.88rem; font-weight: 500; }
+.prod-card-marca { font-size: 0.75rem; color: var(--text-muted); margin-top: 1px; }
+.prod-card-hc { text-align: right; }
+.prod-card-hc-val { font-size: 0.88rem; font-weight: 600; color: var(--accent); }
+.prod-card-porcao { font-size: 0.72rem; color: var(--text-muted); }
+.prod-card-actions { display: flex; gap: 4px; }
+.btn-edit {
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.btn-edit:hover { background: var(--bg); color: var(--accent); }
+
+/* ── PORÇÃO HINT ─────────────────────────── */
+.porcao-hint {
+  font-size: 0.75rem;
+  color: var(--accent);
+  margin-top: 4px;
+  display: block;
+}
+
+/* ── NC MODE TABS ────────────────────────── */
+.nc-mode-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.nc-mode-btn {
+  flex: 1;
+  padding: 8px 6px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  font-family: var(--font);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.nc-mode-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ── PRODUTO ITEM ────────────────────────── */
+.produto-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.produto-item:last-child { border-bottom: none; }
+.produto-item-info { flex: 1; }
+.produto-item-nome { font-size: 0.88rem; font-weight: 500; }
+.produto-item-marca {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+.produto-item-hc { text-align: right; }
+.produto-item-hc-val { font-size: 0.88rem; font-weight: 600; color: var(--accent); }
+.produto-item-porcao { font-size: 0.72rem; color: var(--text-muted); }
+.produto-item-actions { display: flex; gap: 4px; }
+.btn-edit {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.btn-edit:hover { background: var(--bg); color: var(--accent); }
+
+/* ── PRODUTO SELECCIONADO (modal NC) ─────── */
+.produto-sel-box {
+  background: var(--bg);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.88rem;
+}
+.produto-pick-item {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.produto-pick-item:last-child { border-bottom: none; }
+.produto-pick-item:hover { background: var(--bg); }
+.produto-pick-nome { font-size: 0.88rem; font-weight: 500; }
+.produto-pick-meta { font-size: 0.75rem; color: var(--text-muted); margin-top: 1px; }
