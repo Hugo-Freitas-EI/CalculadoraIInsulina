@@ -674,13 +674,19 @@ function setNCMode(mode) {
 }
 
 // ── PRODUTO NC SEARCH ─────────────────────
+function fecharDropdownProduto() {
+  const dd = document.getElementById('nc-prod-dropdown');
+  dd.classList.remove('open');
+  dd.innerHTML = '';
+}
+
 async function onProdutoNCSearch() {
   const q = document.getElementById('nc-prod-search').value.trim();
   // Limpar selecção se apagou texto
   if (!q) {
     document.getElementById('nc-prod-val').value = '';
     document.getElementById('nc-prod-qty-group').style.display = 'none';
-    fecharDropdown('nc-prod');
+    fecharDropdownProduto();
     return;
   }
   await renderProdutoDropdown(q);
@@ -706,7 +712,7 @@ async function renderProdutoDropdown(query) {
       const div = document.createElement('div');
       div.className = 'dropdown-item';
       div.innerHTML = `
-        <div class="dropdown-item-nome">${escapeHtml(p.nome)}${p.marca ? ' <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>' : ''}</div>
+        <div class="dropdown-item-nome">${escapeHtml(p.nome)}${p.marca ? ` <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>` : ''}</div>
         <div class="dropdown-item-hc">${p.hcPor100} g HC/100g${p.porcaoPadrao ? ' · porção ' + p.porcaoPadrao + 'g' : ''}</div>`;
       div.addEventListener('mousedown', () => selecionarProdutoNC(p));
       dd.appendChild(div);
@@ -719,7 +725,7 @@ async function renderProdutoDropdown(query) {
 function selecionarProdutoNC(produto) {
   document.getElementById('nc-prod-search').value = produto.nome + (produto.marca ? ' · ' + produto.marca : '');
   document.getElementById('nc-prod-val').value    = JSON.stringify(produto);
-  fecharDropdown('nc-prod');
+  fecharDropdownProduto();
   // Mostrar campo de quantidade
   const qtyGroup = document.getElementById('nc-prod-qty-group');
   qtyGroup.style.display = '';
