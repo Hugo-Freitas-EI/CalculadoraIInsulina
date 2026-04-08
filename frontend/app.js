@@ -246,14 +246,12 @@ async function submitNC() {
     const qty      = parseFloat(document.getElementById('nc-prod-qty').value);
     const contexto = state.ncContexto;
     if (!prodRaw) { showToast('Seleciona um produto.', true); return; }
-    if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insere uma quantidade válida.', true); return; }
+    if (!qty || qty <= 0) { showToast('Insere uma quantidade válida.', true); return; }
     const produto = JSON.parse(prodRaw);
-    if (contexto !== 'bd') {
-      state[contexto].push({ nome: produto.nome, qty, hc100: produto.hcPor100, hc: (produto.hcPor100 * qty) / 100, nc: true });
-      renderTabela(contexto);
-      showToast('✓ ' + produto.nome + ' adicionado.');
-    }
+    state[contexto].push({ nome: produto.nome, qty, hc100: produto.hcPor100, hc: (produto.hcPor100 * qty) / 100, nc: false, isProduto: true });
+    renderTabela(contexto);
     fecharModalNC();
+    showToast('✓ ' + produto.nome + ' adicionado.');
     return;
   }
 
@@ -313,7 +311,7 @@ function renderTabela(contexto) {
     const div = document.createElement('div');
     div.className = 'item-row';
     div.innerHTML = `
-      <span class="item-name">${escapeHtml(item.nome)}${item.nc ? '<span class="nc-tag">Manual</span>' : ''}</span>
+      <span class="item-name">${escapeHtml(item.nome)}${item.isProduto ? '<span class="produto-tag">Produto</span>' : item.nc ? '<span class="nc-tag">Manual</span>' : ''}</span>
       <span class="item-qty">${item.qty}g</span>
       <span class="item-hc">${item.hc.toFixed(1)}g</span>
       <button class="btn-danger" onclick="removerItem('${contexto}',${i})">✕</button>`;
@@ -469,12 +467,35 @@ async function renderListaAPI() {
   const listEl = document.getElementById('lista-list');
   listEl.innerHTML = '<div class="empty-list">A carregar...</div>';
   try {
-    const json = await Catalogo.pesquisar(search, grupo, 100);
-    const info = document.getElementById('lista-info');
-    if (info) info.textContent = json.meta.total + ' alimentos';
+    const [catalogoJson, produtosJson] = await Promise.all([
+      Catalogo.pesquisar(search, grupo, 100),
+      CONFIG.getToken() ? Produtos.listar(search, 1, 100) : Promise.resolve({ data: [] }),
+    ]);
+
     listEl.innerHTML = '';
-    if (!json.data.length) { listEl.innerHTML = '<div class="empty-list">Nenhum alimento encontrado.</div>'; return; }
-    json.data.forEach(a => {
+
+    // Produtos do utilizador (badge diferente)
+    const produtosFiltrados = grupo ? [] : produtosJson.data.filter(p =>
+      !search || normalizeText(p.nome).includes(normalizeText(search)) || normalizeText(p.marca || '').includes(normalizeText(search))
+    );
+    produtosFiltrados.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'lista-item';
+      div.innerHTML = `
+        <div class="lista-item-nome">${escapeHtml(p.nome)}${p.marca ? ' <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>' : ''}</div>
+        <div class="lista-item-meta">
+          <span class="produto-tag">Produto</span>
+          <span class="lista-item-hc">${parseFloat(p.hcPor100).toFixed(1)} g HC/100g${p.porcaoPadrao ? ' · porção ' + p.porcaoPadrao + 'g' : ''}</span>
+        </div>`;
+      listEl.appendChild(div);
+    });
+
+    // Alimentos catalogados
+    if (!catalogoJson.data.length && !produtosFiltrados.length) {
+      listEl.innerHTML = '<div class="empty-list">Nenhum alimento encontrado.</div>';
+      return;
+    }
+    catalogoJson.data.forEach(a => {
       const div = document.createElement('div');
       div.className = 'lista-item';
       div.innerHTML = `
@@ -485,6 +506,10 @@ async function renderListaAPI() {
         </div>`;
       listEl.appendChild(div);
     });
+
+    const total = catalogoJson.meta.total + produtosFiltrados.length;
+    const info = document.getElementById('lista-info');
+    if (info) info.textContent = total + ' alimentos';
   } catch {
     renderListaLocal();
   }

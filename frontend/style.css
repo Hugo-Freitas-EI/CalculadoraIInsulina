@@ -293,6 +293,18 @@ body {
   margin-left: 4px;
   vertical-align: middle;
 }
+.produto-tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #DDE8FB;
+  color: #2563EB;
+  padding: 1px 5px;
+  border-radius: 10px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
 
 /* ── TOTALS BAR ──────────────────────────── */
 .totals-bar {
