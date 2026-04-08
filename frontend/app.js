@@ -1,6 +1,7 @@
 // app.js — Calculador HC
 
 const HC_POR_EQ = 15;
+let _ncMode = 'manual';
 
 const state = {
   refeicao: [],
@@ -663,7 +664,6 @@ function showToast(msg, isError = false) {
 }
 
 // ── NC MODE ───────────────────────────────
-let _ncMode = 'manual';
 
 function setNCMode(mode) {
   _ncMode = mode;
