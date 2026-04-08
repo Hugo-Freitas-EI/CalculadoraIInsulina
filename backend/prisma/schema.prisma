@@ -26,6 +26,28 @@ model Alimento {
   @@map("alimentos")
 }
 
+
+
+// ─────────────────────────────────────────────
+// PRODUTOS (ex: iogurtes, cereais de supermercado)
+// ─────────────────────────────────────────────
+model Produto {
+  id             String   @id @default(uuid())
+  nome           String
+  marca          String?
+  hcPor100       Float    @map("hc_por_100")
+  porcaoPadrao   Float?   @map("porcao_padrao") // gramas por porção (ex: 30g)
+  notas          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt      @map("updated_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("produtos")
+}
+
 // ─────────────────────────────────────────────
 // UTILIZADORES
 // ─────────────────────────────────────────────
@@ -41,6 +63,7 @@ model User {
   refeicoes          Refeicao[]
   receitas           Receita[]
   alimentosPersonais AlimentoNaoCatalogado[]
+  produtos           Produto[]
 
   @@map("users")
 }

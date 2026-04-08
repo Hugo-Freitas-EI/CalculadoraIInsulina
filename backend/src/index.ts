@@ -8,6 +8,7 @@ import rateLimit from 'express-rate-limit';
 import authRoutes      from './routes/auth.routes';
 import catalogoRoutes  from './routes/catalogo.routes';
 import alimentosRoutes from './routes/alimentos.routes';
+import produtosRoutes  from './routes/produtos.routes';
 import refeicoesRoutes from './routes/refeicoes.routes';
 import receitasRoutes  from './routes/receitas.routes';
 import { errorHandler } from './middlewares/error.middleware';
@@ -74,6 +75,7 @@ app.get('/health', async (_req, res) => {
 app.use('/api/auth',      authRoutes);
 app.use('/api/catalogo',  catalogoRoutes);
 app.use('/api/alimentos', alimentosRoutes);
+app.use('/api/produtos',  produtosRoutes);
 app.use('/api/refeicoes', refeicoesRoutes);
 app.use('/api/receitas',  receitasRoutes);
 
