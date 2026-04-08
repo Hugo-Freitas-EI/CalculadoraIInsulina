@@ -131,9 +131,16 @@
         <select class="input-full" id="ref-grupo" onchange="filtrarAlimentos('ref')">
           <option value="">— Grupo de alimentos —</option>
         </select>
-        <select class="input-full" id="ref-alimento" style="margin-top:8px">
-          <option value="">— Selecionar alimento —</option>
-        </select>
+        <div class="search-select-wrap" style="margin-top:8px">
+          <input type="text" class="input-full" id="ref-alimento-search"
+            placeholder="Pesquisar alimento..."
+            autocomplete="off"
+            oninput="onAlimentoSearch('ref')"
+            onfocus="onAlimentoFocus('ref')"
+            onblur="onAlimentoBlur('ref')" />
+          <div class="search-dropdown" id="ref-alimento-dropdown"></div>
+          <input type="hidden" id="ref-alimento-val" />
+        </div>
         <div class="form-row" style="margin-top:8px">
           <input type="number" class="input-full" id="ref-qty" placeholder="Quantidade (g ou ml)" min="0" />
           <button class="btn btn-primary" onclick="adicionarAlimentoCatalogado('refeicao')">+ Adicionar</button>
@@ -168,9 +175,16 @@
         <select class="input-full" id="rec-grupo" onchange="filtrarAlimentos('rec')">
           <option value="">— Grupo de alimentos —</option>
         </select>
-        <select class="input-full" id="rec-alimento" style="margin-top:8px">
-          <option value="">— Selecionar alimento —</option>
-        </select>
+        <div class="search-select-wrap" style="margin-top:8px">
+          <input type="text" class="input-full" id="rec-alimento-search"
+            placeholder="Pesquisar alimento..."
+            autocomplete="off"
+            oninput="onAlimentoSearch('rec')"
+            onfocus="onAlimentoFocus('rec')"
+            onblur="onAlimentoBlur('rec')" />
+          <div class="search-dropdown" id="rec-alimento-dropdown"></div>
+          <input type="hidden" id="rec-alimento-val" />
+        </div>
         <div class="form-row" style="margin-top:8px">
           <input type="number" class="input-full" id="rec-qty" placeholder="Quantidade (g ou ml)" min="0" />
           <button class="btn btn-primary" onclick="adicionarAlimentoCatalogado('receita')">+ Adicionar</button>

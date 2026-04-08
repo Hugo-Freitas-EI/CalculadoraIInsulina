@@ -78,48 +78,135 @@ async function carregarGrupos() {
 }
 
 async function filtrarAlimentos(prefix) {
+  // Ao mudar grupo, limpar selecção actual e cache
+  limparSelecaoAlimento(prefix);
   const grupo = document.getElementById(prefix + '-grupo').value;
-  const sel   = document.getElementById(prefix + '-alimento');
-  sel.innerHTML = '<option value="">A carregar...</option>';
-  sel.disabled = true;
+  // Pré-carregar alimentos do grupo seleccionado
+  if (grupo && !state.alimentosPorGrupo[grupo]) {
+    try {
+      state.alimentosPorGrupo[grupo] = await Catalogo.porGrupo(grupo);
+    } catch { /* usa fallback local */ }
+  }
+}
+
+function limparSelecaoAlimento(prefix) {
+  document.getElementById(prefix + '-alimento-search').value = '';
+  document.getElementById(prefix + '-alimento-val').value    = '';
+  document.getElementById(prefix + '-alimento-search').classList.remove('input-selected');
+  fecharDropdown(prefix);
+}
+
+// ── SEARCH DROPDOWN ───────────────────────
+let searchTimers = {};
+
+function onAlimentoSearch(prefix) {
+  const query = document.getElementById(prefix + '-alimento-search').value.trim();
+  // Limpar valor seleccionado se o utilizador apagar o texto
+  if (!query) {
+    document.getElementById(prefix + '-alimento-val').value = '';
+    document.getElementById(prefix + '-alimento-search').classList.remove('input-selected');
+    fecharDropdown(prefix);
+    return;
+  }
+  clearTimeout(searchTimers[prefix]);
+  searchTimers[prefix] = setTimeout(() => renderDropdown(prefix, query), 200);
+}
+
+function onAlimentoFocus(prefix) {
+  const query = document.getElementById(prefix + '-alimento-search').value.trim();
+  if (query.length >= 1) renderDropdown(prefix, query);
+  else mostrarDropdownGrupo(prefix);
+}
+
+function onAlimentoBlur(prefix) {
+  // Delay para permitir clique no item
+  setTimeout(() => fecharDropdown(prefix), 180);
+}
+
+function fecharDropdown(prefix) {
+  const dd = document.getElementById(prefix + '-alimento-dropdown');
+  dd.classList.remove('open');
+  dd.innerHTML = '';
+}
+
+async function mostrarDropdownGrupo(prefix) {
+  const grupo = document.getElementById(prefix + '-grupo').value;
+  if (!grupo) return;
+  const lista = await obterListaAlimentos(prefix, '');
+  renderDropdownItens(prefix, lista.slice(0, 30));
+}
+
+async function renderDropdown(prefix, query) {
+  const dd = document.getElementById(prefix + '-alimento-dropdown');
+  dd.innerHTML = '<div class="dropdown-empty">A pesquisar...</div>';
+  dd.classList.add('open');
+
+  const lista = await obterListaAlimentos(prefix, query);
+
+  if (!lista.length) {
+    dd.innerHTML = '<div class="dropdown-empty">Nenhum alimento encontrado.</div>';
+    return;
+  }
+
+  dd.innerHTML = '';
+  lista.slice(0, 40).forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'dropdown-item';
+    div.dataset.idx = i;
+    div.innerHTML = `
+      <div class="dropdown-item-nome">${escapeHtml(a.nome)}</div>
+      <div class="dropdown-item-hc">${a.hc100} g HC/100g · ${a.fonte || ''}</div>`;
+    div.addEventListener('mousedown', () => selecionarAlimento(prefix, a));
+    dd.appendChild(div);
+  });
+}
+
+async function obterListaAlimentos(prefix, query) {
+  const grupo = document.getElementById(prefix + '-grupo').value;
+  const q     = query.toLowerCase();
+
+  // Tentar API primeiro
   try {
-    let lista;
-    if (grupo) {
+    if (query.length >= 2) {
+      const json = await Catalogo.pesquisar(query, grupo, 40);
+      return json.data;
+    } else if (grupo) {
       if (!state.alimentosPorGrupo[grupo])
         state.alimentosPorGrupo[grupo] = await Catalogo.porGrupo(grupo);
-      lista = state.alimentosPorGrupo[grupo];
-    } else {
-      lista = ALIMENTOS_DB.map(a => ({ nome: a.nome, hc100: a.hc, fonte: a.fonte }));
+      const lista = state.alimentosPorGrupo[grupo];
+      return q ? lista.filter(a => a.nome.toLowerCase().includes(q)) : lista;
     }
-    sel.innerHTML = '<option value="">— Selecionar alimento —</option>';
-    lista.forEach(a => {
-      const opt = document.createElement('option');
-      opt.value = JSON.stringify({ nome: a.nome, hc100: a.hc100, fonte: a.fonte });
-      opt.textContent = `${a.nome} (${a.hc100} g HC/100g)`;
-      sel.appendChild(opt);
-    });
-  } catch {
-    const lista = grupo ? ALIMENTOS_DB.filter(a => a.grupo === grupo) : ALIMENTOS_DB;
-    sel.innerHTML = '<option value="">— Selecionar alimento —</option>';
-    lista.sort((a,b) => a.nome.localeCompare(b.nome)).forEach(a => {
-      const opt = document.createElement('option');
-      opt.value = JSON.stringify({ nome: a.nome, hc100: a.hc, fonte: a.fonte });
-      opt.textContent = `${a.nome} (${a.hc} g HC/100g)`;
-      sel.appendChild(opt);
-    });
-  } finally { sel.disabled = false; }
+  } catch { /* fallback local */ }
+
+  // Fallback local
+  let lista = ALIMENTOS_DB.map(a => ({ nome: a.nome, hc100: a.hc, fonte: a.fonte, grupo: a.grupo }));
+  if (grupo) lista = lista.filter(a => a.grupo === grupo);
+  if (q)     lista = lista.filter(a => a.nome.toLowerCase().includes(q));
+  return lista.sort((a,b) => a.nome.localeCompare(b.nome));
+}
+
+function selecionarAlimento(prefix, alimento) {
+  const searchEl = document.getElementById(prefix + '-alimento-search');
+  const valEl    = document.getElementById(prefix + '-alimento-val');
+  searchEl.value = alimento.nome + ' (' + alimento.hc100 + ' g HC/100g)';
+  valEl.value    = JSON.stringify({ nome: alimento.nome, hc100: alimento.hc100, fonte: alimento.fonte });
+  searchEl.classList.add('input-selected');
+  fecharDropdown(prefix);
+  // Focar no campo de quantidade
+  setTimeout(() => document.getElementById(prefix + '-qty').focus(), 50);
 }
 
 // ── ADICIONAR CATALOGADO ──────────────────
 function adicionarAlimentoCatalogado(contexto) {
-  const prefix = contexto === 'refeicao' ? 'ref' : 'rec';
-  const raw    = document.getElementById(prefix + '-alimento').value;
-  const qty    = parseFloat(document.getElementById(prefix + '-qty').value);
-  if (!raw)        { showToast('Selecione um alimento.', true); return; }
+  const prefix  = contexto === 'refeicao' ? 'ref' : 'rec';
+  const raw     = document.getElementById(prefix + '-alimento-val').value;
+  const qty     = parseFloat(document.getElementById(prefix + '-qty').value);
+  if (!raw)          { showToast('Selecione ou pesquise um alimento.', true); return; }
   if (!qty || qty <= 0) { showToast('Insira uma quantidade válida.', true); return; }
   const a = JSON.parse(raw);
   state[contexto].push({ nome: a.nome, qty, hc100: a.hc100, hc: (a.hc100 * qty) / 100, nc: false, fonte: a.fonte });
   document.getElementById(prefix + '-qty').value = '';
+  limparSelecaoAlimento(prefix);
   renderTabela(contexto);
   showToast('✓ ' + a.nome + ' adicionado.');
 }
