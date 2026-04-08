@@ -183,7 +183,7 @@ async function obterListaAlimentos(prefix, query) {
   // Fallback local
   let lista = ALIMENTOS_DB.map(a => ({ nome: a.nome, hc100: a.hc, fonte: a.fonte, grupo: a.grupo }));
   if (grupo) lista = lista.filter(a => a.grupo === grupo);
-  if (q)     lista = lista.filter(a => a.nome.toLowerCase().includes(q));
+  if (q)     lista = lista.filter(a => normalizeText(a.nome).includes(normalizeText(q)));
   return lista.sort((a,b) => a.nome.localeCompare(b.nome));
 }
 
@@ -476,7 +476,7 @@ function renderListaLocal() {
   const grupo  = document.getElementById('lista-grupo').value;
   const listEl = document.getElementById('lista-list');
   const lista  = ALIMENTOS_DB
-    .filter(a => (!grupo || a.grupo === grupo) && (!search || a.nome.toLowerCase().includes(search)))
+    .filter(a => (!grupo || a.grupo === grupo) && (!search || normalizeText(a.nome).includes(normalizeText(search))))
     .sort((a,b) => a.nome.localeCompare(b.nome));
   listEl.innerHTML = '';
   lista.forEach(a => {
@@ -627,6 +627,11 @@ async function eliminarNC(id) {
 // ── UTILITÁRIOS ───────────────────────────
 function escapeHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Remove acentos para pesquisa insensível a acentos
+function normalizeText(str) {
+  return String(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
 let toastTimer = null;

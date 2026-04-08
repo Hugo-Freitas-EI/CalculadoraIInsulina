@@ -8,7 +8,6 @@ calculador-hc-completo/
 │   ├── index.html
 │   ├── style.css
 │   ├── app.js
-│   └── data.js
 │
 └── backend/           # API REST — Express + TypeScript + Prisma + Supabase
     ├── prisma/
