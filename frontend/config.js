@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────
 
 const CONFIG = {
-  API_BASE: 'http://localhost:3000/api',
+  API_BASE: 'https://calculadoraiinsulina.onrender.com/api',
 
   // Cola o teu token JWT aqui:
   TOKEN: '',
