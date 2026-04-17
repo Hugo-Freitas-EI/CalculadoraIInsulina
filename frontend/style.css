@@ -390,6 +390,16 @@ body {
 .saved-item-hc-val { font-size: 0.95rem; font-weight: 600; color: var(--accent); }
 .saved-item-eq { font-size: 0.75rem; color: var(--text-muted); }
 
+/* ── DETALHE RECEITA ─────────────────────── */
+.dr-meta { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+.dr-section-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 8px; }
+.dr-ingredientes-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+.dr-ing-item { display: flex; justify-content: space-between; align-items: center; background: var(--bg); border-radius: 8px; padding: 9px 11px; }
+.dr-ing-left { flex: 1; }
+.dr-ing-nome { font-size: 0.84rem; font-weight: 500; }
+.dr-ing-detail { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; }
+.dr-ing-hc { font-size: 0.88rem; font-weight: 600; color: var(--accent); white-space: nowrap; margin-left: 8px; }
+
 /* ── MODALS ──────────────────────────────── */
 .modal-overlay {
   display: none;
@@ -542,6 +552,20 @@ body {
   border-color: var(--accent) !important;
   background: var(--surface) !important;
 }
+.dropdown-badge {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: 5px;
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.dropdown-badge-produto { background: #e8f0fe; color: #2a56c6; }
+.dropdown-badge-nc      { background: #e6f4ea; color: #1e7e34; }
+.dropdown-badge-receita { background: #fef3e2; color: #b45309; }
 
 /* ── NC MODE TOGGLE ──────────────────────── */
 .nc-mode-toggle {

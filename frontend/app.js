@@ -144,21 +144,60 @@ async function renderDropdown(prefix, query) {
   dd.innerHTML = '<div class="dropdown-empty">A pesquisar...</div>';
   dd.classList.add('open');
 
-  const lista = await obterListaAlimentos(prefix, query);
+  const loggedIn = !!CONFIG.getToken();
+  const q = query.toLowerCase();
 
-  if (!lista.length) {
+  const [catalogoRes, produtosRes] = await Promise.allSettled([
+    obterListaAlimentos(prefix, query),
+    loggedIn ? Produtos.listar(query, 1, 10) : Promise.resolve({ data: [] }),
+  ]);
+
+  const catalogo = catalogoRes.status === 'fulfilled' ? catalogoRes.value : [];
+  const produtos  = produtosRes.status  === 'fulfilled' ? produtosRes.value.data  : [];
+  const ncFiltrados = loggedIn && q.length >= 1
+    ? state.bdNC.filter(e => normalizeText(e.nome).includes(normalizeText(q))).slice(0, 5)
+    : [];
+  const receitasFiltradas = loggedIn && q.length >= 1
+    ? state.historicoReceitas
+        .filter(r => normalizeText(r.nome).includes(normalizeText(q)))
+        .slice(0, 5)
+    : [];
+
+  const itens = [
+    ...catalogo.slice(0, 30).map(a => ({ ...a, _tipo: 'catalogo' })),
+    ...produtos.map(p => ({
+      nome: p.nome, hc100: p.hcPor100, fonte: p.marca || '',
+      _tipo: 'produto', isProduto: true,
+    })),
+    ...ncFiltrados.map(e => ({
+      nome: e.nome, hc100: e.hcPor100, fonte: 'Minha BD',
+      _tipo: 'nc', nc: true, alimentoNcId: e.id,
+    })),
+    ...receitasFiltradas.map(r => ({
+      nome: r.nome,
+      hc100: r.quantidadeTotal > 0 ? parseFloat(((r.hcTotal / r.quantidadeTotal) * 100).toFixed(2)) : 0,
+      fonte: `${parseFloat(r.quantidadeTotal).toFixed(0)}g total`,
+      _tipo: 'receita',
+    })),
+  ];
+
+  if (!itens.length) {
     dd.innerHTML = '<div class="dropdown-empty">Nenhum alimento encontrado.</div>';
     return;
   }
 
   dd.innerHTML = '';
-  lista.slice(0, 40).forEach((a, i) => {
+  itens.forEach((a, i) => {
     const div = document.createElement('div');
     div.className = 'dropdown-item';
     div.dataset.idx = i;
+    let badge = '';
+    if (a._tipo === 'produto')  badge = '<span class="dropdown-badge dropdown-badge-produto">Produto</span>';
+    else if (a._tipo === 'nc')  badge = '<span class="dropdown-badge dropdown-badge-nc">Alimento</span>';
+    else if (a._tipo === 'receita') badge = '<span class="dropdown-badge dropdown-badge-receita">Receita</span>';
     div.innerHTML = `
-      <div class="dropdown-item-nome">${escapeHtml(a.nome)}</div>
-      <div class="dropdown-item-hc">${a.hc100} g HC/100g · ${a.fonte || ''}</div>`;
+      <div class="dropdown-item-nome">${escapeHtml(a.nome)}${badge}</div>
+      <div class="dropdown-item-hc">${a.hc100} g HC/100g${a.fonte ? ' · ' + escapeHtml(a.fonte) : ''}</div>`;
     div.addEventListener('mousedown', () => selecionarAlimento(prefix, a));
     dd.appendChild(div);
   });
@@ -207,7 +246,12 @@ function adicionarAlimentoCatalogado(contexto) {
   if (!raw)          { showToast('Selecione ou pesquise um alimento.', true); return; }
   if (!qty || qty <= 0) { showToast('Insira uma quantidade válida.', true); return; }
   const a = JSON.parse(raw);
-  state[contexto].push({ nome: a.nome, qty, hc100: a.hc100, hc: (a.hc100 * qty) / 100, nc: false, fonte: a.fonte });
+  state[contexto].push({
+    nome: a.nome, qty, hc100: a.hc100, hc: (a.hc100 * qty) / 100,
+    nc: a.nc || false, fonte: a.fonte,
+    ...(a.isProduto    && { isProduto: true }),
+    ...(a.alimentoNcId && { alimentoNcId: a.alimentoNcId }),
+  });
   document.getElementById(prefix + '-qty').value = '';
   limparSelecaoAlimento(prefix);
   renderTabela(contexto);
@@ -223,14 +267,18 @@ function abrirModalNC(contexto) {
   document.getElementById('nc-nome').value  = '';
   document.getElementById('nc-hc100').value = '';
   document.getElementById('nc-qty').value   = '';
-  if (document.getElementById('nc-prod-search')) document.getElementById('nc-prod-search').value = '';
-  if (document.getElementById('nc-prod-val'))    document.getElementById('nc-prod-val').value    = '';
-  if (document.getElementById('nc-prod-qty-group')) document.getElementById('nc-prod-qty-group').style.display = 'none';
-  // Na BD não precisa de quantidade nem de modo produto
+  // Limpar campos novo produto
+  document.getElementById('nc-np-nome').value   = '';
+  document.getElementById('nc-np-marca').value  = '';
+  document.getElementById('nc-np-hc100').value  = '';
+  document.getElementById('nc-np-porcao').value = '';
+  document.getElementById('nc-np-notas').value  = '';
+  document.getElementById('nc-np-qty').value    = '';
+  // Na BD não precisa de quantidade nem dos modos produto/novo produto
   const qtyGroup = document.getElementById('nc-qty-group');
   if (qtyGroup) qtyGroup.style.display = contexto === 'bd' ? 'none' : '';
-  const modeBtn = document.getElementById('nc-mode-produto');
-  if (modeBtn) modeBtn.style.display = contexto === 'bd' ? 'none' : '';
+  const modeBtnNovoProduto = document.getElementById('nc-mode-novo-produto');
+  if (modeBtnNovoProduto) modeBtnNovoProduto.style.display = contexto === 'bd' ? 'none' : '';
   document.getElementById('modal-nc').classList.add('open');
   setTimeout(() => document.getElementById('nc-nome').focus(), 100);
 }
@@ -240,18 +288,37 @@ function fecharModalNC() {
 }
 
 async function submitNC() {
-  // Modo produto guardado
-  if (typeof _ncMode !== 'undefined' && _ncMode === 'produto') {
-    const prodRaw  = document.getElementById('nc-prod-val').value;
-    const qty      = parseFloat(document.getElementById('nc-prod-qty').value);
+  // Modo novo produto
+  if (typeof _ncMode !== 'undefined' && _ncMode === 'novo-produto') {
+    const nome     = document.getElementById('nc-np-nome').value.trim();
+    const marca    = document.getElementById('nc-np-marca').value.trim();
+    const hcPor100 = parseFloat(document.getElementById('nc-np-hc100').value);
+    const porcao   = parseFloat(document.getElementById('nc-np-porcao').value);
+    const notas    = document.getElementById('nc-np-notas').value.trim();
+    const qty      = parseFloat(document.getElementById('nc-np-qty').value);
     const contexto = state.ncContexto;
-    if (!prodRaw) { showToast('Seleciona um produto.', true); return; }
-    if (!qty || qty <= 0) { showToast('Insere uma quantidade válida.', true); return; }
-    const produto = JSON.parse(prodRaw);
-    state[contexto].push({ nome: produto.nome, qty, hc100: produto.hcPor100, hc: (produto.hcPor100 * qty) / 100, nc: false, isProduto: true });
-    renderTabela(contexto);
-    fecharModalNC();
-    showToast('✓ ' + produto.nome + ' adicionado.');
+
+    if (!nome)                         { showToast('Insere o nome do produto.', true); return; }
+    if (isNaN(hcPor100) || hcPor100 < 0) { showToast('Insere um valor de HC válido.', true); return; }
+    if (!qty || qty <= 0)              { showToast('Insere uma quantidade válida.', true); return; }
+
+    try {
+      const dados = {
+        nome,
+        hcPor100,
+        ...(marca  && { marca }),
+        ...(notas  && { notas }),
+        ...(!isNaN(porcao) && porcao > 0 && { porcaoPadrao: porcao }),
+      };
+      await Produtos.criar(dados);
+      await carregarProdutos();
+      state[contexto].push({ nome, qty, hc100: hcPor100, hc: (hcPor100 * qty) / 100, nc: false, isProduto: true });
+      renderTabela(contexto);
+      fecharModalNC();
+      showToast('✓ Produto guardado e adicionado!');
+    } catch (err) {
+      showToast('Erro: ' + err.message, true);
+    }
     return;
   }
 
@@ -482,7 +549,7 @@ async function renderListaAPI() {
       const div = document.createElement('div');
       div.className = 'lista-item';
       div.innerHTML = `
-        <div class="lista-item-nome">${escapeHtml(p.nome)}${p.marca ? ' <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>' : ''}</div>
+        <div class="lista-item-nome">${escapeHtml(p.nome)}${p.marca ? ` <span style="font-weight:400;color:var(--text-muted)">· ${escapeHtml(p.marca)}</span>` : ''}</div>
         <div class="lista-item-meta">
           <span class="produto-tag">Produto</span>
           <span class="lista-item-hc">${parseFloat(p.hcPor100).toFixed(1)} g HC/100g${p.porcaoPadrao ? ' · porção ' + p.porcaoPadrao + 'g' : ''}</span>
@@ -599,11 +666,11 @@ function renderReceitasGuardadas() {
     const div = document.createElement('div');
     div.className = 'saved-item';
     div.innerHTML = `
-      <div class="saved-item-info">
+      <div class="saved-item-info" onclick="verDetalhesReceita('${r.id}')" style="cursor:pointer">
         <div class="saved-item-nome">${escapeHtml(r.nome || '—')}</div>
         <div class="saved-item-meta">Dose: ${parseFloat(r.quantidadeDose).toFixed(0)}g · ${r.ingredientes?.length || 0} ingredientes</div>
       </div>
-      <div class="saved-item-hc">
+      <div class="saved-item-hc" onclick="verDetalhesReceita('${r.id}')" style="cursor:pointer">
         <div class="saved-item-hc-val">${parseFloat(r.hcPorDose).toFixed(1)}g/dose</div>
         <div class="saved-item-eq">EQ ${parseFloat(r.equivalencias).toFixed(1)}</div>
       </div>
@@ -618,6 +685,57 @@ async function eliminarReceita(id) {
     showToast('Receita eliminada.');
     await carregarReceitasGuardadas();
   } catch (err) { showToast('Erro: ' + err.message, true); }
+}
+
+// ── DETALHE RECEITA ───────────────────────
+let _receitaDetalhe = null; // { hcTotal, quantidadeTotal }
+
+function verDetalhesReceita(id) {
+  const r = state.historicoReceitas.find(x => x.id === id);
+  if (!r) { showToast('Receita não encontrada.', true); return; }
+
+  _receitaDetalhe = {
+    hcTotal: parseFloat(r.hcTotal),
+    quantidadeTotal: parseFloat(r.quantidadeTotal),
+  };
+
+  document.getElementById('dr-nome').textContent = r.nome || '—';
+  document.getElementById('dr-meta').innerHTML =
+    `Total: <strong>${parseFloat(r.quantidadeTotal).toFixed(0)}g</strong> &nbsp;·&nbsp; ` +
+    `Dose: <strong>${parseFloat(r.quantidadeDose).toFixed(0)}g</strong> &nbsp;·&nbsp; ` +
+    `HC/dose: <strong>${parseFloat(r.hcPorDose).toFixed(1)}g</strong> &nbsp;·&nbsp; ` +
+    `EQ <strong>${parseFloat(r.equivalencias).toFixed(1)}</strong>`;
+
+  document.getElementById('dr-ingredientes').innerHTML =
+    (r.ingredientes || []).map(ing => `
+      <div class="dr-ing-item">
+        <div class="dr-ing-left">
+          <div class="dr-ing-nome">${escapeHtml(ing.nomeAlimento)}</div>
+          <div class="dr-ing-detail">${parseFloat(ing.quantidade).toFixed(0)}g &nbsp;·&nbsp; ${parseFloat(ing.hcPor100).toFixed(1)}g HC/100g</div>
+        </div>
+        <div class="dr-ing-hc">${parseFloat(ing.hcTotal).toFixed(1)}g HC</div>
+      </div>`).join('');
+
+  document.getElementById('dr-porcao-peso').value = '';
+  document.getElementById('dr-porcao-result').innerHTML = '';
+
+  document.getElementById('modal-detalhe-receita').classList.add('open');
+  setTimeout(() => document.getElementById('dr-porcao-peso').focus(), 150);
+}
+
+function calcularPorcaoReceita() {
+  if (!_receitaDetalhe) return;
+  const peso = parseFloat(document.getElementById('dr-porcao-peso').value);
+  const result = document.getElementById('dr-porcao-result');
+  if (!peso || peso <= 0 || !_receitaDetalhe.quantidadeTotal) {
+    result.innerHTML = '';
+    return;
+  }
+  const hc = (_receitaDetalhe.hcTotal / _receitaDetalhe.quantidadeTotal) * peso;
+  const eq = hc / HC_POR_EQ;
+  result.innerHTML = `
+    <div class="total-block"><span class="total-label">HC da porção</span><span class="total-value">${hc.toFixed(1)} g</span></div>
+    <div class="total-block"><span class="total-label">Equivalências</span><span class="total-value">EQ ${eq.toFixed(1)}</span></div>`;
 }
 
 // ── BD NC ─────────────────────────────────
@@ -693,9 +811,9 @@ function showToast(msg, isError = false) {
 function setNCMode(mode) {
   _ncMode = mode;
   document.getElementById('nc-mode-manual').classList.toggle('active', mode === 'manual');
-  document.getElementById('nc-mode-produto').classList.toggle('active', mode === 'produto');
-  document.getElementById('nc-form-manual').style.display  = mode === 'manual'  ? '' : 'none';
-  document.getElementById('nc-form-produto').style.display = mode === 'produto' ? '' : 'none';
+  document.getElementById('nc-mode-novo-produto').classList.toggle('active', mode === 'novo-produto');
+  document.getElementById('nc-form-manual').style.display       = mode === 'manual'       ? '' : 'none';
+  document.getElementById('nc-form-novo-produto').style.display = mode === 'novo-produto' ? '' : 'none';
 }
 
 // ── PRODUTO NC SEARCH ─────────────────────
