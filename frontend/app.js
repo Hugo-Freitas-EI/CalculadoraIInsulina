@@ -521,6 +521,14 @@ function fecharModal(id) {
   document.getElementById(id).classList.remove('open');
 }
 
+function toggleMostrarPass() {
+  const input = document.getElementById('auth-password');
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  document.getElementById('pass-icon-hide').style.display = isHidden ? 'none' : '';
+  document.getElementById('pass-icon-show').style.display = isHidden ? '' : 'none';
+}
+
 // ── LISTA ─────────────────────────────────
 let listaTimer = null;
 function filtrarLista() {

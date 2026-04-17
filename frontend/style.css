@@ -479,6 +479,23 @@ body {
 .auth-modal-header .brand-icon { font-size: 1.8rem; display: block; margin-bottom: 0.4rem; color: var(--accent); }
 .auth-modal-header h2 { font-family: var(--font-disp); font-size: 1.6rem; color: var(--accent); margin-bottom: 0.2rem; }
 .auth-modal-header p { font-size: 0.82rem; color: var(--text-muted); }
+.password-wrap { position: relative; }
+.password-wrap input { padding-right: 42px; width: 100%; box-sizing: border-box; }
+.btn-show-pass {
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 40px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  transition: color 0.15s;
+}
+.btn-show-pass:hover { color: var(--accent); }
 .auth-error { color: var(--accent2); font-size: 0.82rem; min-height: 1rem; margin-bottom: 0.5rem; text-align: center; }
 .auth-switch { text-align: center; margin-top: 1rem; font-size: 0.82rem; color: var(--text-muted); }
 .auth-switch a { color: var(--accent); font-weight: 600; text-decoration: none; margin-left: 4px; }
