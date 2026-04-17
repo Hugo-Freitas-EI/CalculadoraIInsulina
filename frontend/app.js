@@ -624,17 +624,40 @@ function renderHistorico() {
     const div = document.createElement('div');
     div.className = 'saved-item';
     div.innerHTML = `
-      <div class="saved-item-info">
+      <div class="saved-item-info" onclick="verDetalhesRefeicao('${r.id}')" style="cursor:pointer">
         <div class="saved-item-nome">${escapeHtml(r.nome || '—')}</div>
         <div class="saved-item-meta">${new Date(r.data).toLocaleDateString('pt-PT')} · ${r.itens?.length || 0} alimentos</div>
       </div>
-      <div class="saved-item-hc">
+      <div class="saved-item-hc" onclick="verDetalhesRefeicao('${r.id}')" style="cursor:pointer">
         <div class="saved-item-hc-val">${parseFloat(r.hcTotal).toFixed(1)}g HC</div>
         <div class="saved-item-eq">EQ ${parseFloat(r.equivalencias).toFixed(1)}</div>
       </div>
       <button class="btn-danger" onclick="eliminarRefeicao('${r.id}')">✕</button>`;
     listEl.appendChild(div);
   });
+}
+
+function verDetalhesRefeicao(id) {
+  const r = state.historicoRefeicoes.find(x => x.id === id);
+  if (!r) { showToast('Refeição não encontrada.', true); return; }
+
+  document.getElementById('dref-nome').textContent = r.nome || '—';
+  document.getElementById('dref-meta').innerHTML =
+    `${new Date(r.data).toLocaleDateString('pt-PT')} &nbsp;·&nbsp; ` +
+    `HC total: <strong>${parseFloat(r.hcTotal).toFixed(1)}g</strong> &nbsp;·&nbsp; ` +
+    `EQ <strong>${parseFloat(r.equivalencias).toFixed(1)}</strong>`;
+
+  document.getElementById('dref-itens').innerHTML =
+    (r.itens || []).map(item => `
+      <div class="dr-ing-item">
+        <div class="dr-ing-left">
+          <div class="dr-ing-nome">${escapeHtml(item.nomeAlimento)}</div>
+          <div class="dr-ing-detail">${parseFloat(item.quantidade).toFixed(0)}g &nbsp;·&nbsp; ${parseFloat(item.hcPor100).toFixed(1)}g HC/100g</div>
+        </div>
+        <div class="dr-ing-hc">${parseFloat(item.hcTotal).toFixed(1)}g HC</div>
+      </div>`).join('');
+
+  document.getElementById('modal-detalhe-refeicao').classList.add('open');
 }
 
 async function eliminarRefeicao(id) {
