@@ -1,7 +1,7 @@
 // src/middlewares/auth.middleware.ts
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { JwtPayload } from '../types';
+import { prisma } from '../lib/prisma';
 
 // Extende o tipo Request do Express para incluir o utilizador autenticado
 declare global {
@@ -12,22 +12,24 @@ declare global {
   }
 }
 
-export function authenticate(req: Request, res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
+// Login removido: todos os pedidos usam um utilizador local partilhado.
+const DEFAULT_EMAIL = 'local@calculadorhc.pt';
+let defaultUser: JwtPayload | null = null;
 
-  if (!authHeader?.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Token de autenticação em falta.' });
-    return;
-  }
-
-  const token = authHeader.split(' ')[1];
-
+export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET!) as JwtPayload;
-    req.user = payload;
+    if (!defaultUser) {
+      const user = await prisma.user.upsert({
+        where: { email: DEFAULT_EMAIL },
+        update: {},
+        create: { email: DEFAULT_EMAIL, name: 'Local', password: '!', role: 'USER' },
+      });
+      defaultUser = { userId: user.id, email: user.email, role: user.role } as JwtPayload;
+    }
+    req.user = defaultUser;
     next();
-  } catch {
-    res.status(401).json({ error: 'Token inválido ou expirado.' });
+  } catch (err) {
+    next(err);
   }
 }
 

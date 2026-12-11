@@ -18,14 +18,11 @@ const state = {
 document.addEventListener('DOMContentLoaded', async () => {
   setupTabs();
   setupSubTabs();
-  initAuth();
   await carregarGrupos();
-  if (Auth.isLoggedIn()) {
-    await carregarBDNC();
-    await carregarHistoricoRefeicoes();
-    await carregarReceitasGuardadas();
-    await carregarProdutos();
-  }
+  await carregarBDNC();
+  await carregarHistoricoRefeicoes();
+  await carregarReceitasGuardadas();
+  await carregarProdutos();
 });
 
 // ── TABS ──────────────────────────────────
@@ -144,7 +141,7 @@ async function renderDropdown(prefix, query) {
   dd.innerHTML = '<div class="dropdown-empty">A pesquisar...</div>';
   dd.classList.add('open');
 
-  const loggedIn = !!CONFIG.getToken();
+  const loggedIn = true;
   const q = query.toLowerCase();
 
   const [catalogoRes, produtosRes] = await Promise.allSettled([
@@ -334,7 +331,7 @@ async function submitNC() {
   if (contexto !== 'bd' && (!qty || qty <= 0)) { showToast('Insira uma quantidade válida.', true); return; }
 
   let alimentoNcId = undefined;
-  if (guardar && CONFIG.getToken()) {
+  if (guardar) {
     try {
       const existente = state.bdNC.find(e => e.nome.toLowerCase() === nome.toLowerCase());
       if (existente) {
@@ -437,7 +434,6 @@ function calcularReceita() {
 // ── MODAL GUARDAR REFEIÇÃO ────────────────
 function abrirModalGuardarRef() {
   if (!state.refeicao.length) { showToast('A refeição está vazia.', true); return; }
-  if (!CONFIG.getToken()) { showToast('Precisas de estar autenticado.', true); return; }
   const hcTotal = state.refeicao.reduce((s, i) => s + i.hc, 0);
   document.getElementById('ref-nome-guardar').value = '';
   document.getElementById('ref-totals-mini').innerHTML = `
@@ -475,7 +471,6 @@ async function confirmarGuardarRefeicao() {
 // ── MODAL GUARDAR RECEITA ─────────────────
 function abrirModalGuardarRec() {
   if (!state.receita.length) { showToast('A receita está vazia.', true); return; }
-  if (!CONFIG.getToken()) { showToast('Precisas de estar autenticado.', true); return; }
   const hcTotal = state.receita.reduce((s, i) => s + i.hc, 0);
   document.getElementById('rec-nome-guardar').value = '';
   document.getElementById('rec-total-qty').value    = '';
@@ -521,13 +516,6 @@ function fecharModal(id) {
   document.getElementById(id).classList.remove('open');
 }
 
-function toggleMostrarPass() {
-  const input = document.getElementById('auth-password');
-  const isHidden = input.type === 'password';
-  input.type = isHidden ? 'text' : 'password';
-  document.getElementById('pass-icon-hide').style.display = isHidden ? 'none' : '';
-  document.getElementById('pass-icon-show').style.display = isHidden ? '' : 'none';
-}
 
 // ── LISTA ─────────────────────────────────
 let listaTimer = null;
@@ -544,7 +532,7 @@ async function renderListaAPI() {
   try {
     const [catalogoJson, produtosJson] = await Promise.all([
       Catalogo.pesquisar(search, grupo, 100),
-      CONFIG.getToken() ? Produtos.listar(search, 1, 100) : Promise.resolve({ data: [] }),
+      Produtos.listar(search, 1, 100),
     ]);
 
     listEl.innerHTML = '';
@@ -613,7 +601,6 @@ function renderListaLocal() {
 
 // ── HISTÓRICO REFEIÇÕES ───────────────────
 async function carregarHistoricoRefeicoes() {
-  if (!CONFIG.getToken()) return;
   try {
     const json = await Refeicoes.listar(1, 50);
     state.historicoRefeicoes = json.data;
@@ -678,7 +665,6 @@ async function eliminarRefeicao(id) {
 
 // ── RECEITAS GUARDADAS ────────────────────
 async function carregarReceitasGuardadas() {
-  if (!CONFIG.getToken()) return;
   try {
     const json = await Receitas.listar(1, 50);
     state.historicoReceitas = json.data;
@@ -771,7 +757,6 @@ function calcularPorcaoReceita() {
 
 // ── BD NC ─────────────────────────────────
 async function carregarBDNC() {
-  if (!CONFIG.getToken()) return;
   const search = (document.getElementById('bd-search')?.value || '').trim();
   try {
     const json = await AlimentosNC.listar(search, 1, 50);
@@ -919,7 +904,6 @@ function selecionarProdutoNC(produto) {
 let produtosCache = [];
 
 async function carregarProdutos() {
-  if (!CONFIG.getToken()) return;
   const search = (document.getElementById('prod-search')?.value || '').trim();
   try {
     const json = await Produtos.listar(search, 1, 50);
