@@ -17,10 +17,9 @@ const ProdutoUpdateSchema = ProdutoCreateSchema.partial();
 // GET /api/produtos
 export async function listar(req: Request, res: Response): Promise<void> {
   const { page, limit, search } = PaginationSchema.parse(req.query);
-  const userId = req.user!.userId;
 
   const where = {
-    userId,
+    userId: { in: req.visibleUserIds! },
     ...(search ? {
       OR: [
         { nome:  { contains: search, mode: 'insensitive' as const } },
@@ -45,7 +44,7 @@ export async function listar(req: Request, res: Response): Promise<void> {
 // GET /api/produtos/:id
 export async function obter(req: Request, res: Response): Promise<void> {
   const produto = await prisma.produto.findUniqueOrThrow({ where: { id: req.params.id } });
-  if (produto.userId !== req.user!.userId) { res.status(403).json({ error: 'Sem permissão.' }); return; }
+  if (!req.visibleUserIds!.includes(produto.userId)) { res.status(403).json({ error: 'Sem permissão.' }); return; }
   res.json(produto);
 }
 
@@ -61,7 +60,7 @@ export async function criar(req: Request, res: Response): Promise<void> {
 export async function actualizar(req: Request, res: Response): Promise<void> {
   const data      = ProdutoUpdateSchema.parse(req.body);
   const existente = await prisma.produto.findUniqueOrThrow({ where: { id: req.params.id } });
-  if (existente.userId !== req.user!.userId) { res.status(403).json({ error: 'Sem permissão.' }); return; }
+  if (!req.visibleUserIds!.includes(existente.userId)) { res.status(403).json({ error: 'Sem permissão.' }); return; }
   const produto = await prisma.produto.update({ where: { id: req.params.id }, data });
   res.json(produto);
 }
@@ -69,7 +68,7 @@ export async function actualizar(req: Request, res: Response): Promise<void> {
 // DELETE /api/produtos/:id
 export async function eliminar(req: Request, res: Response): Promise<void> {
   const existente = await prisma.produto.findUniqueOrThrow({ where: { id: req.params.id } });
-  if (existente.userId !== req.user!.userId) { res.status(403).json({ error: 'Sem permissão.' }); return; }
+  if (!req.visibleUserIds!.includes(existente.userId)) { res.status(403).json({ error: 'Sem permissão.' }); return; }
   await prisma.produto.delete({ where: { id: req.params.id } });
   res.status(204).send();
 }

@@ -7,6 +7,8 @@ async function apiFetch(path, options = {}) {
     ...options,
     headers: { ...CONFIG.authHeaders(), ...(options.headers || {}) },
   });
+  // Sessão expirada ou inválida: volta ao modo sem login
+  if (res.status === 401 && CONFIG.getToken()) Auth.logout();
   if (res.status === 204) return null;
   const json = await res.json();
   if (!res.ok) throw new Error(json?.error || `Erro ${res.status}`);

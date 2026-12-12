@@ -8,10 +8,9 @@ const HC_POR_EQ = 15;
 // GET /api/receitas
 export async function listar(req: Request, res: Response): Promise<void> {
   const { page, limit, search } = PaginationSchema.parse(req.query);
-  const userId = req.user!.userId;
 
   const where = {
-    userId,
+    userId: { in: req.visibleUserIds! },
     ...(search ? { nome: { contains: search, mode: 'insensitive' as const } } : {}),
   };
 
@@ -51,7 +50,7 @@ export async function obter(req: Request, res: Response): Promise<void> {
     include: { ingredientes: true },
   });
 
-  if (receita.userId !== req.user!.userId) {
+  if (!req.visibleUserIds!.includes(receita.userId)) {
     res.status(403).json({ error: 'Sem permissão para aceder a esta receita.' });
     return;
   }
@@ -113,7 +112,7 @@ export async function actualizar(req: Request, res: Response): Promise<void> {
     include: { ingredientes: true },
   });
 
-  if (existente.userId !== req.user!.userId) {
+  if (!req.visibleUserIds!.includes(existente.userId)) {
     res.status(403).json({ error: 'Sem permissão para editar esta receita.' });
     return;
   }
@@ -145,7 +144,7 @@ export async function eliminar(req: Request, res: Response): Promise<void> {
     where: { id: req.params.id },
   });
 
-  if (existente.userId !== req.user!.userId) {
+  if (!req.visibleUserIds!.includes(existente.userId)) {
     res.status(403).json({ error: 'Sem permissão para eliminar esta receita.' });
     return;
   }

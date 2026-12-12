@@ -32,9 +32,10 @@ const CONFIG = {
 
   // Headers padrão para todos os pedidos autenticados
   authHeaders() {
+    const token = this.getToken();
     return {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${this.getToken()}`,
+      ...(token && { 'Authorization': `Bearer ${token}` }),
     };
   },
 };

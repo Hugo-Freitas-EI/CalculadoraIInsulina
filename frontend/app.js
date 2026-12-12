@@ -18,6 +18,7 @@ const state = {
 document.addEventListener('DOMContentLoaded', async () => {
   setupTabs();
   setupSubTabs();
+  initAuth();
   await carregarGrupos();
   await carregarBDNC();
   await carregarHistoricoRefeicoes();
@@ -141,7 +142,7 @@ async function renderDropdown(prefix, query) {
   dd.innerHTML = '<div class="dropdown-empty">A pesquisar...</div>';
   dd.classList.add('open');
 
-  const loggedIn = true;
+  const loggedIn = true; // sem login há os dados partilhados
   const q = query.toLowerCase();
 
   const [catalogoRes, produtosRes] = await Promise.allSettled([
@@ -516,6 +517,14 @@ function fecharModal(id) {
   document.getElementById(id).classList.remove('open');
 }
 
+
+function toggleMostrarPass() {
+  const input = document.getElementById('auth-password');
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  document.getElementById('pass-icon-hide').style.display = isHidden ? 'none' : '';
+  document.getElementById('pass-icon-show').style.display = isHidden ? '' : 'none';
+}
 
 // ── LISTA ─────────────────────────────────
 let listaTimer = null;
